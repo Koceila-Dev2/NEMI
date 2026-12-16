@@ -5,7 +5,7 @@ Target: `dev` (from `backend` or `frontend`), or `main` (from `dev`, release onl
 
 ## Tickets
 
-<!-- The tickets this pull request covers, for example J1, J2. List any dependency that is not merged yet. -->
+<!-- The tickets this pull request covers, with their issues, for example J1 (#32), J2 (#33). List any dependency that is not merged yet. -->
 
 ## What
 

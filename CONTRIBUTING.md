@@ -52,20 +52,30 @@ We follow [Conventional Commits](https://www.conventionalcommits.org/), in Engli
 ```text
 <type>(<scope>): <summary>
 
-Refs: <ticket ID>
+Closes #<issue>
 ```
 
 - **Types:** `feat`, `fix`, `docs`, `test`, `refactor`, `chore`, `ci`.
 - **Scopes:** the app or folder you touch, such as `dsr`, `api`, `connectors`, `proofs`, `organizations`, `dashboard`, `emails`, `n8n`, `demo`, `docs`.
-- **Footer:** the ticket ID, so every commit can be traced back to its ticket.
+- **Footer:** the GitHub issue of the ticket, so every commit is linked to it. `Closes #<issue>` on the commit that finishes the ticket, `Refs #<issue>` on partial work. One keyword per issue, one per line: `Closes #23`, then `Closes #24`.
 
 Example:
 
 ```text
 feat(dsr): add transition service with allowed map
 
-Refs: T4
+Closes #23
 ```
+
+### Tickets
+
+Every ticket is a GitHub issue titled `<ticket ID>: <summary>`, in the `v1-demo` milestone. The issue number is not the ticket ID: `T4: Transition service` is #23. Find it with:
+
+```bash
+gh issue list --state all --search "T4 in:title"
+```
+
+When a commit with `Closes #<issue>` is pushed on `backend`, `frontend` or `dev`, the [close-issues](.github/workflows/close-issues.yml) workflow closes the issue with a link to the commit. Without it, GitHub would only close the issue once the commit reaches `main`.
 
 ## Pull requests
 
@@ -82,7 +92,7 @@ A ticket is done when:
 
 - its acceptance criterion is checked;
 - `ruff check .`, `ruff format --check .` and `pytest` pass;
-- it is committed and pushed on `backend` or `frontend`, with its ticket ID in the commit footer. The review happens on the pull request into `dev`;
+- it is committed and pushed on `backend` or `frontend`, with `Closes #<issue>` in the footer of the commit that finishes it. The review happens on the pull request into `dev`;
 - it follows [`docs/contract.md`](docs/contract.md). Any change to the contract is agreed by the whole team first;
 - the README is updated if the visible behaviour changed.
 
