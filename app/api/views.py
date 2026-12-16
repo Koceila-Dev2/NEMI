@@ -14,6 +14,7 @@ from api.idempotency import idempotent
 from dsr import services
 from dsr.models import DeletionRequest, Status
 from organizations.models import Organization
+from proofs import services as proof_services
 
 STUB_HEADER = "X-NEMI-Stub"
 CLIENT_DEMO_OBJECTS = ["customers", "orders", "newsletter_subscriptions"]
@@ -91,7 +92,7 @@ class DueSoonView(InternalAPIView):
         )
 
 
-# --- Stubs: contract-shaped answers, no state change. Replaced by T8, T9, T10. ---
+# --- Stubs: contract-shaped answers, no state change. Replaced by T8 and T10. ---
 
 
 class ClassificationView(InternalAPIView):
@@ -147,16 +148,20 @@ class SupabaseDeleteStubView(InternalAPIView):
         return _stub({"results": _fake_results(delete=True)})
 
 
-class ProofsStubView(InternalAPIView):
+class ProofsView(InternalAPIView):
+    @idempotent("requests.proofs", required=False)
     def post(self, request: Request, request_id: int) -> Response:
         get_object_or_404(DeletionRequest, pk=request_id)
         data = _valid(serializers.ProofsSerializer, request)
-        failed = any(r["remaining"] or r["error"] for r in data["results"])
-        return _stub(
+        outcome = proof_services.record_proofs(
+            request_id, data["attempt"], [dict(r) for r in data["results"]]
+        )
+        path = proof_services.certificate_path(outcome.request)
+        return Response(
             {
-                "status": Status.ERROR if failed else Status.PROOF_STORED,
-                "certificate_url": None if failed else request.build_absolute_uri("/c/stub/"),
-                "certificate_sha256": None if failed else hashlib.sha256(b"stub").hexdigest(),
+                "status": outcome.request.status,
+                "certificate_url": request.build_absolute_uri(path) if outcome.stored else None,
+                "certificate_sha256": outcome.request.certificate_sha256 or None,
             }
         )
 

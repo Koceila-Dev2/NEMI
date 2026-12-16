@@ -37,31 +37,6 @@ def test_request_stubs(
     assert deletion_request.status == "received"
 
 
-def test_proofs_stub(api: APIClient, deletion_request: DeletionRequest) -> None:
-    response = api.post(
-        f"/api/internal/requests/{deletion_request.pk}/proofs/",
-        {"attempt": 1, "results": [RESULT]},
-        format="json",
-    )
-
-    body = response.json()
-    assert body["status"] == "proof_stored"
-    assert len(body["certificate_sha256"]) == 64
-    assert body["certificate_url"].startswith("http")
-
-
-def test_proofs_stub_reports_a_failure(api: APIClient, deletion_request: DeletionRequest) -> None:
-    failed = {**RESULT, "deleted": 0, "remaining": 1, "error": "timeout"}
-
-    response = api.post(
-        f"/api/internal/requests/{deletion_request.pk}/proofs/",
-        {"attempt": 1, "results": [failed]},
-        format="json",
-    )
-
-    assert response.json()["status"] == "error"
-
-
 @pytest.mark.parametrize(("action", "deleted", "remaining"), [("find", 0, 1), ("delete", 1, 0)])
 def test_supabase_connector_stubs(
     api: APIClient, action: str, deleted: int, remaining: int
@@ -75,9 +50,7 @@ def test_supabase_connector_stubs(
 
 def test_stub_validates_its_body(api: APIClient, deletion_request: DeletionRequest) -> None:
     response = api.post(
-        f"/api/internal/requests/{deletion_request.pk}/proofs/",
-        {"attempt": 0, "results": []},
-        format="json",
+        "/api/internal/connectors/supabase/find/", {"request_id": 1, "email": "nope"}, format="json"
     )
 
     assert response.status_code == 400
