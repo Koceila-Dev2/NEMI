@@ -7,6 +7,7 @@ Data for the demo: the CRM of a fictional online shop, where NEMI finds and eras
 | `client_demo/schema.sql` | Tables of the `client-demo` Supabase project |
 | `client_demo/seed.sql` | 20 customer records, their orders and newsletter subscriptions |
 | `client_demo/fingerprint.sql` | Hash of the current data, to check that a replay gives the same state |
+| `airtable_seed.py` | Resets the Airtable `Contacts` table to the same 20 records |
 
 ## client-demo database
 
@@ -41,6 +42,34 @@ After a seed: 20 customers, 21 orders, 11 newsletter subscriptions, fingerprint 
 - **Duplicates allowed.** `customers.email` is not unique, because one person can sign up twice. Julien Moreau has two records. A search returns two identity records, so NEMI asks for more information and deletes nothing.
 - **No real person.** Every email uses `example.com`, a domain reserved for documentation, so no test email ever reaches anyone. Phone numbers come from ranges reserved for fiction (ARCEP in France, Ofcom in the UK).
 
+## Airtable
+
+The second system NEMI erases people from: the shop's contact list, in the `NEMI Demo CRM` base. Its `Contacts` table has the fields `Email` (primary field), `First name`, `Last name`, `Phone` and `City`.
+
+### Reset
+
+Put the variables in `.env` at the repository root. That file is never committed.
+
+```bash
+AIRTABLE_TOKEN=pat...    # data.records:read, data.records:write, schema.bases:read, demo base only
+AIRTABLE_BASE_ID=app...
+AIRTABLE_TABLE_ID=tbl... # the Contacts table
+```
+
+Then:
+
+```bash
+python demo/airtable_seed.py --dry-run   # list the contacts, without calling Airtable
+python demo/airtable_seed.py             # replace every record, then check the result
+```
+
+The script reads the contacts from `client_demo/seed.sql`, so both systems always hold the same people. It checks the table structure first and refuses to write if a field is missing.
+
+### Limits
+
+- **API quota.** A reset costs about 7 API calls. The free plan allows 1,000 calls a month per workspace, shared with n8n.
+- **Trash.** A deleted record stays restorable for 7 days in the base trash.
+
 ## Personas
 
 The 20 records match the 20 test emails (`tests/mails/`). "Found" is what a search by email returns in `customers` / `orders` / `newsletter_subscriptions`.
@@ -69,4 +98,4 @@ The 20 records match the 20 test emails (`tests/mails/`). "Found" is what a sear
 | absent | Kevin Nguyen (`kevin.nguyen@example.com`) | Valid erasure request from someone who is not a customer | 0 / 0 / 0 | `needs_info` |
 | absent | Emily Clark (`emily.clark@example.com`) | Valid erasure request from someone who is not a customer | 0 / 0 / 0 | `needs_info` |
 
-In HubSpot, the same people are contacts. HubSpot keeps one contact per email, so it holds 19 contacts: Julien Moreau appears once.
+Airtable holds the same 20 records in its `Contacts` table, including both of Julien Moreau's records.
