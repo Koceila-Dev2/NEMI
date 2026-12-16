@@ -14,6 +14,7 @@ from dsr.models import (
     RequestEvent,
     Status,
 )
+from dsr.transitions import is_allowed
 from organizations.models import Organization
 
 ORANGE_ALERT_DAY = 20
@@ -56,6 +57,49 @@ def register_request(
             note=f"Received via {channel}.",
         )
     return request, created
+
+
+class TransitionNotAllowed(Exception):
+    """The requested status change is not in the contract. The API answers 409."""
+
+    def __init__(self, request_id: int, from_status: str, to_status: str) -> None:
+        self.request_id = request_id
+        self.from_status = from_status
+        self.to_status = to_status
+        super().__init__(f"Request #{request_id}: {from_status} -> {to_status} is not allowed.")
+
+
+@transaction.atomic
+def transition(
+    request: DeletionRequest | int, to_status: str, actor: str, note: str = ""
+) -> DeletionRequest:
+    """Move a request to `to_status`. The only place where a status changes.
+
+    The row is locked with `select_for_update()`, so two concurrent calls cannot both start
+    from the same status. An allowed move updates the status and writes one `RequestEvent`.
+    Moving to the status the request already has is a no-op (safe replay): no event.
+
+    Raises `TransitionNotAllowed` for any move missing from the contract's table.
+    """
+    request_id = request if isinstance(request, int) else request.pk
+    locked = DeletionRequest.objects.select_for_update().get(pk=request_id)
+    if locked.status == to_status:
+        return locked
+    if not is_allowed(locked.status, to_status):
+        raise TransitionNotAllowed(request_id, locked.status, to_status)
+
+    from_status = locked.status
+    locked.status = to_status
+    locked.save(update_fields=["status", "updated_at"])
+    RequestEvent.objects.create(
+        organization_id=locked.organization_id,
+        request=locked,
+        from_status=from_status,
+        to_status=to_status,
+        actor=actor,
+        note=note,
+    )
+    return locked
 
 
 def claim_mail(request: DeletionRequest, mail_type: str) -> bool:
