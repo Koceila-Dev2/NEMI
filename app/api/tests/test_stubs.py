@@ -16,30 +16,12 @@ RESULT = {
     "response_sha256": "a" * 64,
     "error": None,
 }
-CLASSIFICATION = {
-    "type": "erasure",
-    "first_name": "Jane",
-    "last_name": "Doe",
-    "email": "jane@example.com",
-    "confidence": 0.93,
-    "third_party": False,
-    "injection_suspected": False,
-    "reason": "Explicit erasure request.",
-    "summary": "Customer asks to delete her account.",
-}
 LOOKUP = {"request_id": 1, "email": "jane@example.com", "first_name": "Jane", "last_name": "Doe"}
 
 
 @pytest.mark.parametrize(
     ("path", "body", "expected"),
     [
-        ("classification/", CLASSIFICATION, {"status": "classified"}),
-        ("occurrences/", {"results": [RESULT]}, {"status": "pending_validation"}),
-        (
-            "transitions/",
-            {"to_status": "needs_review", "actor": "agent", "note": ""},
-            {"status": "needs_review"},
-        ),
         ("close/", {}, {"status": "closed"}),
     ],
 )
@@ -93,8 +75,8 @@ def test_supabase_connector_stubs(
 
 def test_stub_validates_its_body(api: APIClient, deletion_request: DeletionRequest) -> None:
     response = api.post(
-        f"/api/internal/requests/{deletion_request.pk}/classification/",
-        {"type": "nonsense"},
+        f"/api/internal/requests/{deletion_request.pk}/proofs/",
+        {"attempt": 0, "results": []},
         format="json",
     )
 

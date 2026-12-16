@@ -2,7 +2,6 @@
 
 from rest_framework import serializers
 
-from connectors.models import System
 from dsr.models import Actor, Channel, MailType, RequestType, Status
 
 
@@ -33,7 +32,8 @@ class ClassificationSerializer(serializers.Serializer):
 
 
 class ConnectorResultSerializer(serializers.Serializer):
-    system = serializers.ChoiceField(choices=System.choices)
+    # Free text on purpose: a new client system (e.g. Airtable) must not break n8n's calls.
+    system = serializers.CharField(max_length=20)
     object = serializers.CharField(max_length=100)
     found = serializers.IntegerField(min_value=0)
     deleted = serializers.IntegerField(min_value=0)

@@ -91,28 +91,33 @@ class DueSoonView(InternalAPIView):
         )
 
 
-# --- Stubs: contract-shaped answers, no state change. Replaced by T4, T6, T8, T9, T10. ---
+# --- Stubs: contract-shaped answers, no state change. Replaced by T8, T9, T10. ---
 
 
-class ClassificationStubView(InternalAPIView):
+class ClassificationView(InternalAPIView):
+    @idempotent("requests.classification", required=False)
     def post(self, request: Request, request_id: int) -> Response:
         get_object_or_404(DeletionRequest, pk=request_id)
-        _valid(serializers.ClassificationSerializer, request)
-        return _stub({"status": Status.CLASSIFIED})
+        data = _valid(serializers.ClassificationSerializer, request)
+        result = services.record_classification(request_id, **data)
+        return Response({"status": result.status})
 
 
-class OccurrencesStubView(InternalAPIView):
+class OccurrencesView(InternalAPIView):
+    @idempotent("requests.occurrences", required=False)
     def post(self, request: Request, request_id: int) -> Response:
         get_object_or_404(DeletionRequest, pk=request_id)
-        _valid(serializers.ResultsSerializer, request)
-        return _stub({"status": Status.PENDING_VALIDATION})
+        data = _valid(serializers.ResultsSerializer, request)
+        result = services.record_occurrences(request_id, [dict(r) for r in data["results"]])
+        return Response({"status": result.status})
 
 
-class TransitionStubView(InternalAPIView):
+class TransitionView(InternalAPIView):
     def post(self, request: Request, request_id: int) -> Response:
         get_object_or_404(DeletionRequest, pk=request_id)
         data = _valid(serializers.TransitionSerializer, request)
-        return _stub({"status": data["to_status"]})
+        result = services.transition(request_id, data["to_status"], data["actor"], data["note"])
+        return Response({"status": result.status})
 
 
 def _fake_results(*, delete: bool) -> list[dict]:

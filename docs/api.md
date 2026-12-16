@@ -16,7 +16,9 @@ n8n as a credential, never in a workflow export.
 
 ## Idempotency
 
-`POST requests/` requires an `Idempotency-Key` header (missing: `400`). The first successful
+`POST requests/` requires an `Idempotency-Key` header (missing: `400`). On `classification/`
+and `occurrences/` the header is optional: send it to get stored replays; without it the call
+still works, and replaying the same call changes nothing. The first successful
 response is stored for that key, and a replay with the same key returns it again, with the
 header `Idempotent-Replayed: true`, without doing anything. Errors are not stored: fix the body
 and retry with the same key.
@@ -42,15 +44,18 @@ their request or response format.
 | `POST requests/{id}/mails/` | real |
 | `GET requests/by-thread/{thread_id}/` | real |
 | `GET requests/due-soon/?days=20` | real |
-| `POST requests/{id}/classification/` | stub (always `classified`) |
-| `POST requests/{id}/occurrences/` | stub (always `pending_validation`) |
-| `POST requests/{id}/transitions/` | stub (echoes `to_status`, never 409 yet) |
+| `POST requests/{id}/classification/` | real |
+| `POST requests/{id}/occurrences/` | real (routing rules below) |
+| `POST requests/{id}/transitions/` | real |
 | `POST connectors/supabase/find/` | stub (1 row in each of the 3 tables) |
 | `POST connectors/supabase/delete/` | stub (deletes 1 row in each of the 3 tables) |
 | `POST requests/{id}/proofs/` | stub (`proof_stored`, or `error` if a result failed) |
 | `POST requests/{id}/close/` | stub (always `closed`) |
 
-Unknown request id: `404`. Invalid body: `400` with the field errors.
+Unknown request id: `404`. Invalid body: `400` with the field errors. A status change the
+contract does not allow: `409` with the current status,
+`{"detail": "Transition from received to approved is not allowed.", "status": "received"}`.
+Asking for the status the request already has is a no-op: `200`, nothing recorded.
 
 ## Examples
 
@@ -97,7 +102,9 @@ curl -s -X POST $BASE/requests/1/classification/ \
 ```
 
 `type` is `erasure`, `other_right` or `off_topic`. `confidence` is between 0 and 1.
-Response: `{"status": "classified"}`.
+Response: `{"status": "classified"}`, or `{"status": "not_applicable"}` when `type` is
+`off_topic`. Works on a new request (`received`) and on a request waiting for an answer
+(`needs_info`), to classify the reply again. Any later status: `409`.
 
 ### Occurrences
 
@@ -109,10 +116,19 @@ curl -s -X POST $BASE/requests/1/occurrences/ \
        "remaining": 1, "response_sha256": "<sha256 of the raw response>", "error": null}]}'
 ```
 
-Response: `{"status": "pending_validation"}`.
+Only on a `classified` request (else `409`; the same results replayed give `200`). The response
+gives where the request was routed, with these rules in this order:
+
+1. `needs_review`: `type` is `other_right`, `third_party` or `injection_suspected` is true, or
+   `confidence` is below 0.7.
+2. `needs_info`: the person is found nowhere, or an identity record is found more than once.
+   Identity records are `supabase.customers` and every line of an external CRM (HubSpot,
+   Airtable).
+3. `pending_validation`: everything else.
 
 A connector result always has this shape (one line per table or object). In find mode,
-`deleted = 0` and `remaining = found`. `system` is `supabase` or `hubspot`.
+`deleted = 0` and `remaining = found`. `system` is free text, e.g. `supabase`, `hubspot` or
+`airtable`.
 
 ### Transition
 
@@ -122,7 +138,7 @@ curl -s -X POST $BASE/requests/1/transitions/ \
   -d '{"to_status": "needs_review", "actor": "agent", "note": "Invalid model output."}'
 ```
 
-Response: `{"status": "needs_review"}`. Once real, a forbidden transition gives `409`.
+Response: `{"status": "needs_review"}`. A transition the contract does not allow gives `409`.
 
 ### Find a request by thread
 
