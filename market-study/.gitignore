@@ -1,0 +1,5 @@
+# Raw extracts and Pappers cache stay local
+data/raw/*
+!data/raw/.gitkeep
+.venv/
+.ipynb_checkpoints/
