@@ -38,9 +38,10 @@ Why Business is the main scenario: at 10 requests a week, a customer handles abo
 | Plan, main scenario | Business for both segments (6,000 EUR per year) |
 | Plan, prudent scenario | 10-49 employees: Starter at list price (3,588 EUR per year); 50-249: Business |
 | Share of companies for which NEMI pays off (SAM) | 2 % (prudent), 5 % (central), 10 % (optimistic) |
-| Customers signed in year one (SOM) | 10, 30 or 100 |
+| Customers signed in year one (SOM) | 10, 15 or 100 (15 = DATA-03 year-one target) |
 | Request volume | 10 erasure requests per week |
-| Manual cost of a request | 15.38 EUR (DATA-03 assumption: 8,000 EUR per year for 10 requests per week) |
+| Manual cost of a request | 22.35 EUR: 30 minutes at 44.70 EUR per hour (DATA-03 central scenario, INSEE 2025 hourly labour cost) |
+| Time left with NEMI | 5 minutes per request (DATA-03), so 25 minutes saved, worth 18.63 EUR |
 
 ## Results
 
@@ -66,7 +67,7 @@ Focus views: 57,538 and 12,482 companies without the mostly-B2B codes; 1,003 and
 | SAM prudent (2 %) | 1,190 companies, 7.1 M EUR | 259 companies, 1.6 M EUR |
 | SAM central (5 %) | 2,974 companies, 17.8 M EUR | 647 companies, 3.9 M EUR |
 | SAM optimistic (10 %) | 5,948 companies, 35.7 M EUR | 1,294 companies, 7.8 M EUR |
-| SOM year 1 (10 / 30 / 100 customers in total) | 8 / 25 / 82 customers: 48 / 150 / 492 k EUR | 2 / 5 / 18 customers: 12 / 30 / 108 k EUR |
+| SOM year 1 (10 / 15 / 100 customers in total) | 8 / 12 / 82 customers: 48 / 72 / 492 k EUR | 2 / 3 / 18 customers: 12 / 18 / 108 k EUR |
 
 Prudent scenario (Starter at 299 EUR per month for 10 to 49 employees): TAM of 213.4 M EUR per year and central SAM of 10.7 M EUR for that segment. The 50-249 figures do not change.
 
@@ -77,7 +78,7 @@ Figure for the video (main scenario): `outputs/figures/02_tam_sam_som_fr.png`.
 
 **Cross-check with Eurostat (France, 10-49 employees, five families).** Sirene gives 59,078 legal units against 40,088 Eurostat enterprises. The gap is expected: an Eurostat enterprise can group several legal units. It is largest in education (9,432 against 2,118), where Sirene includes private schools and training bodies that Eurostat's business statistics cover only in part.
 
-**Break-even for the customer.** At 15.38 EUR per request handled manually, the Starter plan pays off from 233 requests a year (4.5 per week) and the Business plan from 390 requests a year (7.5 per week). At the 10 requests per week retained, both plans pay off.
+**Break-even for the customer** (same method as DATA-03). A request costs 22.35 EUR when handled manually (30 minutes at 44.70 EUR per hour) and NEMI saves 25 minutes of it, worth 18.63 EUR. The Business plan pays off from 323 requests a year (6.2 per week) and Starter from 193 (3.7 per week), before integration costs. At the 10 requests per week retained, Business saves the customer about 3,685 EUR a year.
 
 **Prospect sample.** `prospects_beauty_sample.csv` lists 50 beauty companies with their SIREN, NAF code, headcount band, department and latest revenue. It keeps only company-level fields: no officer names, no sole proprietorships, and companies that opted out of commercial use of their data are excluded.
 
