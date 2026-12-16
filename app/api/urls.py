@@ -26,7 +26,7 @@ urlpatterns = [
         name="transitions",
     ),
     path("requests/<int:request_id>/mails/", views.MailView.as_view(), name="mails"),
-    path("requests/<int:request_id>/proofs/", views.ProofsStubView.as_view(), name="proofs"),
+    path("requests/<int:request_id>/proofs/", views.ProofsView.as_view(), name="proofs"),
     path("requests/<int:request_id>/close/", views.CloseStubView.as_view(), name="close"),
     path("connectors/supabase/find/", views.SupabaseFindStubView.as_view(), name="supabase-find"),
     path(
