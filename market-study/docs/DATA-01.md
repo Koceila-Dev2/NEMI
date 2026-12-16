@@ -10,7 +10,7 @@ Acceptance criteria:
 
 | Criterion | Status |
 | --- | --- |
-| 5 to 10 direct and indirect competitors | Done: 9 competitors |
+| 5 to 10 direct and indirect competitors | Done: 9 European competitors, plus DataGrail as a direct competitor outside the segment |
 | Recent accounts from Pappers: revenue when published, otherwise net income and funding; headcount | Done: net income, headcount and funding found; revenue published for Witik and Axeptio only |
 | Comparison of features, targets and public prices | Done: see `competitors.csv`, and DATA-03 for prices |
 
@@ -25,7 +25,7 @@ Every row of the data files cites its own source URL.
 
 ## Method
 
-1. A competitor is **direct** if it handles data subject requests (access, erasure) for European SMEs or mid-sized companies. It is **indirect** if it covers general GDPR compliance or cookie consent without handling requests.
+1. A competitor is **direct** if it handles data subject requests (access, erasure). It is **indirect** if it covers general GDPR compliance or cookie consent without handling requests. The segment is European SMEs and mid-sized companies: a direct competitor that targets large accounts is listed as **outside the segment**.
 2. Scope: France and Europe. The US market is an appendix, with every amount in euros (1 EUR = 1.0865 USD, Banque de France, 2026-12-07).
 3. The "margins" criterion was rephrased on 2026-12-15: revenue when published, otherwise net income and funding raised. Most French companies file their accounts as confidential.
 4. The notebook reads the collected figures from `data/processed/`. With `USE_PAPPERS_API = True` and a key in `.env`, it refreshes the French companies from the Pappers API. Responses are cached in `data/raw/pappers/` (not committed), so each company is paid for once. Sections that name people (officers, beneficial owners) are dropped before caching.
@@ -34,7 +34,7 @@ Every row of the data files cites its own source URL.
 
 | File | Content |
 | --- | --- |
-| `data/processed/competitors.csv` | 9 competitors: country, scope, type, what they do, public price |
+| `data/processed/competitors.csv` | 9 European competitors and DataGrail: country, scope, type, what they do, public price |
 | `data/processed/competitor_financials.csv` | Accounts, headcount band, funding and customers, with sources |
 | `data/processed/us_competitors_eur.csv` | Appendix: US players that execute deletion, funding and contract prices in euros |
 | `outputs/figures/01_net_income_fr.png` | Latest net income of the French competitors |
@@ -42,7 +42,9 @@ Every row of the data files cites its own source URL.
 
 ## Results
 
-**Competitors.** France: Dastra, Witik (direct); Didomi, Axeptio, Dipeeo (indirect). Europe adds Kertos, secjur (direct); heyData, DataGuard (indirect), all German.
+**Competitors.** France: Dastra, Witik (direct); Didomi, Axeptio, Dipeeo (indirect). Europe adds Kertos, secjur (direct); heyData, DataGuard (indirect), all German. Didomi's price is on quote; it sells consent management, which is not comparable to executing deletion.
+
+**DataGrail, direct competitor outside the segment.** DataGrail is the closest product to NEMI: its connectors find and delete data through the APIs of compatible applications ([deletion docs](https://docs.datagrail.io/docs/request-manager/request-processing/privacy-right/deletion/)). The customer can turn off prior validation with Zero-Click Deletion, whereas NEMI never deletes without the DPO's click. Systems without an integration go through a manual Direct Contact workflow ([Direct Contact docs](https://docs.datagrail.io/docs/integrations/direct-contact/overview/)). It targets large, mostly American accounts: the median contract paid by Vendr customers is 45,191 EUR a year.
 
 **Accounts and funding.**
 
@@ -63,9 +65,9 @@ Every row of the data files cites its own source URL.
 
 **Key findings.**
 
-- No European competitor for SMEs executes the deletion in the customer's systems after validation, as NEMI does.
+- No European SME-focused competitor executes deletion in the customer's systems after validation, as NEMI does.
 - The four French companies with recent accounts (2022 to 2025) all report a loss and live on funding rounds: the market is funded but not yet profitable.
-- The players that do execute deletion are American and priced for large accounts.
+- The players that do execute deletion, led by DataGrail, are American and priced for large accounts.
 
 ## Assumptions
 

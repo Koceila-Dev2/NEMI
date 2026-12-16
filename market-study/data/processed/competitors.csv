@@ -3,8 +3,9 @@ Dastra,France,France,direct,888411741,"DPO software; a dedicated mailbox turns e
 Kertos,Germany,Europe,direct,,"Automated compliance; advertises request handling and deletion in connected systems",Not collected,https://www.kertos.io/en/compliance-hub/dsar-software
 Witik,France,France,direct,844516245,"GDPR compliance with a request register (10 requests a year on the free plan)",240 EUR per month,https://hackceleration.com/fr/labs/meilleur/logiciel-conformite-rgpd-pme
 secjur,Germany,Europe,direct,,"Data Subject Request Manager module, sold with consulting",Not collected,https://www.kertos.io/en/compliance-hub/dsar-software
-Didomi,France,France,indirect,831722756,"Consent and preference management; privacy request module in early access",On quote,https://didomi.io/privacy-request
+Didomi,France,France,indirect,831722756,"Consent and preference management; privacy request module in early access","On quote; consent, not comparable to deletion",https://didomi.io/privacy-request
 Axeptio,France,France,indirect,821947009,"Cookie consent only",From 90 EUR per year,https://hackceleration.com/fr/labs/meilleur/logiciel-conformite-rgpd-pme
 heyData,Germany,Europe,indirect,,"GDPR compliance and external DPO for SMEs; rights requests not highlighted",Not collected,https://heydata.eu/en/prices
 DataGuard,Germany,Europe,indirect,,"GDPR, security and AI compliance software with experts",Not collected,https://dataguard.com/en-gb/lp/pricing
 Dipeeo,France,France,indirect,897692315,"Outsourced GDPR compliance for very small and small businesses",Not collected,https://hackceleration.com/fr/labs/meilleur/logiciel-conformite-rgpd-pme
+DataGrail,United States,Outside segment (US large accounts),direct,,"Deletion executed through API connectors; Zero-Click Deletion can skip prior validation; manual Direct Contact workflow for systems without integration","Median contract 45,191 EUR per year (Vendr)",https://docs.datagrail.io/docs/request-manager/request-processing/privacy-right/deletion/
