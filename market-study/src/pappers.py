@@ -17,6 +17,15 @@ from dotenv import load_dotenv
 BASE_URL = "https://api.pappers.fr/v2"
 CACHE_DIR = Path(__file__).resolve().parents[1] / "data" / "raw" / "pappers"
 
+# Sections that name natural persons (officers, beneficial owners). Dropped before caching:
+# the study only needs company-level figures.
+PERSONAL_DATA_KEYS = ("representants", "beneficiaires_effectifs", "dirigeants")
+
+
+def _without_people(company: dict[str, Any]) -> dict[str, Any]:
+    """Return the record without the sections that name natural persons."""
+    return {key: value for key, value in company.items() if key not in PERSONAL_DATA_KEYS}
+
 
 def _api_key() -> str:
     load_dotenv()
@@ -39,7 +48,7 @@ def get_company(siren: str, refresh: bool = False) -> dict[str, Any]:
         timeout=30,
     )
     response.raise_for_status()
-    data = response.json()
+    data = _without_people(response.json())
 
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     cache_file.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
