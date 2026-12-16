@@ -12,8 +12,10 @@ from dsr.models import (
     DeletionRequest,
     MailLog,
     RequestEvent,
+    RequestType,
     Status,
 )
+from dsr.routing import route_after_lookup
 from dsr.transitions import is_allowed
 from organizations.models import Organization
 
@@ -100,6 +102,65 @@ def transition(
         note=note,
     )
     return locked
+
+
+@transaction.atomic
+def record_classification(
+    request: DeletionRequest | int,
+    *,
+    type: str,
+    confidence: float,
+    third_party: bool,
+    injection_suspected: bool,
+    reason: str = "",
+    summary: str = "",
+    first_name: str = "",
+    last_name: str = "",
+    **ignored: object,
+) -> DeletionRequest:
+    """Store the agent's classification and move the request on.
+
+    received or needs_info -> classified, then classified -> not_applicable if off topic.
+    Replaying an off-topic classification on a request already closed as off topic is a no-op.
+    """
+    request_id = request if isinstance(request, int) else request.pk
+    current = DeletionRequest.objects.select_for_update().get(pk=request_id)
+    if (
+        current.status == Status.NOT_APPLICABLE
+        and current.ai_type == RequestType.OFF_TOPIC
+        and type == RequestType.OFF_TOPIC
+    ):
+        return current
+    request = transition(request, Status.CLASSIFIED, Actor.AGENT, note="Classified by the agent.")
+    request.ai_type = type
+    request.ai_confidence = confidence
+    request.ai_third_party = third_party
+    request.ai_injection_suspected = injection_suspected
+    request.ai_reason = reason
+    request.ai_summary = summary
+    if first_name:
+        request.first_name = first_name
+    if last_name:
+        request.last_name = last_name
+    request.save()
+    if type == RequestType.OFF_TOPIC:
+        request = transition(request, Status.NOT_APPLICABLE, Actor.AGENT, note="Off topic.")
+    return request
+
+
+@transaction.atomic
+def record_occurrences(request: DeletionRequest | int, results: list[dict]) -> DeletionRequest:
+    """Store what the connectors found and route the request (see dsr.routing)."""
+    request_id = request if isinstance(request, int) else request.pk
+    request = DeletionRequest.objects.select_for_update().get(pk=request_id)
+    if request.status != Status.CLASSIFIED:
+        if request.occurrences == results:
+            return request  # Same lookup replayed after routing: nothing to do.
+        raise TransitionNotAllowed(request.pk, request.status, route_after_lookup(request, results))
+    request.occurrences = results
+    request.save(update_fields=["occurrences", "updated_at"])
+    to_status = route_after_lookup(request, results)
+    return transition(request, to_status, Actor.AGENT, note="Routed after lookup.")
 
 
 def claim_mail(request: DeletionRequest, mail_type: str) -> bool:
