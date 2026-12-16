@@ -1,0 +1,41 @@
+[project]
+name = "nemi"
+version = "0.1.0"
+description = "GDPR erasure requests handled end to end for small B2C companies."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "django>=5.2,<5.3",
+    "djangorestframework>=3.15",
+    "django-environ>=0.12",
+    "psycopg[binary]>=3.2",
+    "gunicorn>=23.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-django>=4.9",
+    "ruff>=0.8",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["**/migrations/**"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "DJ"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["nemi", "organizations", "dsr", "connectors", "proofs", "api", "dashboard"]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "nemi.settings"
+pythonpath = ["app"]
+testpaths = ["app"]
+python_files = ["test_*.py", "tests.py"]
+addopts = "--strict-markers"
