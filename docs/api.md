@@ -16,8 +16,8 @@ n8n as a credential, never in a workflow export.
 
 ## Idempotency
 
-`POST requests/` requires an `Idempotency-Key` header (missing: `400`). On `classification/`
-and `occurrences/` the header is optional: send it to get stored replays; without it the call
+`POST requests/` requires an `Idempotency-Key` header (missing: `400`). On `classification/`,
+`occurrences/` and `proofs/` the header is optional: send it to get stored replays; without it the call
 still works, and replaying the same call changes nothing. The first successful
 response is stored for that key, and a replay with the same key returns it again, with the
 header `Idempotent-Replayed: true`, without doing anything. Errors are not stored: fix the body
@@ -49,7 +49,7 @@ their request or response format.
 | `POST requests/{id}/transitions/` | real |
 | `POST connectors/supabase/find/` | stub (1 row in each of the 3 tables) |
 | `POST connectors/supabase/delete/` | stub (deletes 1 row in each of the 3 tables) |
-| `POST requests/{id}/proofs/` | stub (`proof_stored`, or `error` if a result failed) |
+| `POST requests/{id}/proofs/` | real |
 | `POST requests/{id}/close/` | stub (always `closed`) |
 
 Unknown request id: `404`. Invalid body: `400` with the field errors. A status change the
@@ -178,9 +178,22 @@ curl -s -X POST $BASE/requests/1/proofs/ \
   -d '{"attempt": 1, "results": [<all ConnectorResults of the deletion>]}'
 ```
 
-`{"status": "proof_stored", "certificate_url": "...", "certificate_sha256": "..."}`, or
-`{"status": "error", "certificate_url": null, "certificate_sha256": null}` if a result has
-`remaining > 0` or an `error`.
+Only on an `approved` request, with the request's current `attempt` (else `409`; a wrong attempt
+also returns the expected one: `{"detail": ..., "attempt": 2}`). One proof is stored per system
+and object: counts and `response_sha256` only, never the raw response or the error text.
+
+- Every result has `remaining = 0` and `error = null`: the request moves to `deleted`, then
+  `proof_stored`, and gets a certificate:
+  `{"status": "proof_stored", "certificate_url": "https://<app>/certificates/<token>/", "certificate_sha256": "..."}`.
+- Otherwise (or no result at all): the request moves to `error`, and the DPO can Retry:
+  `{"status": "error", "certificate_url": null, "certificate_sha256": null}`.
+
+Replaying the same attempt returns the same answer and stores nothing new.
+
+The certificate holds no personal data: request id, organization slug, attempt, time of
+deletion, and per object its counts and response hash. `certificate_sha256` is the SHA-256 of
+that content as canonical JSON (sorted keys, no spaces); `proofs.services.build_certificate()`
+rebuilds it from the database, so the hash can be checked again later.
 
 ### Close
 
