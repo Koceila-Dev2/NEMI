@@ -1,1 +1,162 @@
-"""Views for the api app."""
+"""Internal API called by n8n. Contract: docs/contract.md, section 4.3."""
+
+import hashlib
+
+from django.shortcuts import get_object_or_404
+from rest_framework import status
+from rest_framework.request import Request
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from api import serializers
+from api.authentication import IsServiceClient, ServiceTokenAuthentication
+from api.idempotency import idempotent
+from dsr import services
+from dsr.models import DeletionRequest, Status
+from organizations.models import Organization
+
+STUB_HEADER = "X-NEMI-Stub"
+CLIENT_DEMO_OBJECTS = ["customers", "orders", "newsletter_subscriptions"]
+
+
+class InternalAPIView(APIView):
+    authentication_classes = [ServiceTokenAuthentication]
+    permission_classes = [IsServiceClient]
+
+
+def _stub(data: dict, code: int = status.HTTP_200_OK) -> Response:
+    response = Response(data, status=code)
+    response[STUB_HEADER] = "true"
+    return response
+
+
+def _valid(serializer_class: type, request: Request) -> dict:
+    serializer = serializer_class(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    return serializer.validated_data
+
+
+# --- Real endpoints ---------------------------------------------------------------------
+
+
+class RequestCreateView(InternalAPIView):
+    @idempotent("requests.create")
+    def post(self, request: Request) -> Response:
+        data = _valid(serializers.RequestCreateSerializer, request)
+        organization = get_object_or_404(Organization, slug=data.pop("organization_slug"))
+        deletion_request, created = services.register_request(organization=organization, **data)
+        return Response(
+            {"request_id": deletion_request.pk, "status": deletion_request.status},
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
+
+
+class MailView(InternalAPIView):
+    def post(self, request: Request, request_id: int) -> Response:
+        data = _valid(serializers.MailSerializer, request)
+        deletion_request = get_object_or_404(DeletionRequest, pk=request_id)
+        if services.claim_mail(deletion_request, data["mail_type"]):
+            return Response({"send": True}, status=status.HTTP_201_CREATED)
+        return Response({"send": False}, status=status.HTTP_200_OK)
+
+
+class ByThreadView(InternalAPIView):
+    def get(self, request: Request, thread_id: str) -> Response:
+        deletion_request = (
+            DeletionRequest.objects.filter(thread_id=thread_id).order_by("-received_at").first()
+        )
+        if deletion_request is None:
+            return Response({"detail": "No request for this thread."}, status=404)
+        return Response({"request_id": deletion_request.pk, "status": deletion_request.status})
+
+
+class DueSoonView(InternalAPIView):
+    def get(self, request: Request) -> Response:
+        try:
+            days = int(request.query_params.get("days", services.ORANGE_ALERT_DAY))
+        except ValueError:
+            days = -1
+        if not 0 <= days <= 365:
+            return Response({"detail": "days must be an integer between 0 and 365."}, status=400)
+        return Response(
+            [
+                {
+                    "request_id": item.request.pk,
+                    "organization_slug": item.request.organization.slug,
+                    "days_left": item.days_left,
+                    "level": item.level,
+                }
+                for item in services.requests_due_soon(min_age_days=days)
+            ]
+        )
+
+
+# --- Stubs: contract-shaped answers, no state change. Replaced by T4, T6, T8, T9, T10. ---
+
+
+class ClassificationStubView(InternalAPIView):
+    def post(self, request: Request, request_id: int) -> Response:
+        get_object_or_404(DeletionRequest, pk=request_id)
+        _valid(serializers.ClassificationSerializer, request)
+        return _stub({"status": Status.CLASSIFIED})
+
+
+class OccurrencesStubView(InternalAPIView):
+    def post(self, request: Request, request_id: int) -> Response:
+        get_object_or_404(DeletionRequest, pk=request_id)
+        _valid(serializers.ResultsSerializer, request)
+        return _stub({"status": Status.PENDING_VALIDATION})
+
+
+class TransitionStubView(InternalAPIView):
+    def post(self, request: Request, request_id: int) -> Response:
+        get_object_or_404(DeletionRequest, pk=request_id)
+        data = _valid(serializers.TransitionSerializer, request)
+        return _stub({"status": data["to_status"]})
+
+
+def _fake_results(*, delete: bool) -> list[dict]:
+    return [
+        {
+            "system": "supabase",
+            "object": name,
+            "found": 1,
+            "deleted": 1 if delete else 0,
+            "remaining": 0 if delete else 1,
+            "response_sha256": hashlib.sha256(f"stub:{name}".encode()).hexdigest(),
+            "error": None,
+        }
+        for name in CLIENT_DEMO_OBJECTS
+    ]
+
+
+class SupabaseFindStubView(InternalAPIView):
+    def post(self, request: Request) -> Response:
+        _valid(serializers.ConnectorLookupSerializer, request)
+        return _stub({"results": _fake_results(delete=False)})
+
+
+class SupabaseDeleteStubView(InternalAPIView):
+    def post(self, request: Request) -> Response:
+        _valid(serializers.ConnectorLookupSerializer, request)
+        return _stub({"results": _fake_results(delete=True)})
+
+
+class ProofsStubView(InternalAPIView):
+    def post(self, request: Request, request_id: int) -> Response:
+        get_object_or_404(DeletionRequest, pk=request_id)
+        data = _valid(serializers.ProofsSerializer, request)
+        failed = any(r["remaining"] or r["error"] for r in data["results"])
+        return _stub(
+            {
+                "status": Status.ERROR if failed else Status.PROOF_STORED,
+                "certificate_url": None if failed else request.build_absolute_uri("/c/stub/"),
+                "certificate_sha256": None if failed else hashlib.sha256(b"stub").hexdigest(),
+            }
+        )
+
+
+class CloseStubView(InternalAPIView):
+    def post(self, request: Request, request_id: int) -> Response:
+        get_object_or_404(DeletionRequest, pk=request_id)
+        return _stub({"status": Status.CLOSED})
