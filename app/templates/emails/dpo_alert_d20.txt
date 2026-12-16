@@ -1,0 +1,13 @@
+{% autoescape off %}A request is still open and its one-month deadline is approaching.
+
+Request: {{ request_id }}
+Received: {{ received_date }}
+Due: {{ due_date }} (days left: {{ days_left }})
+
+Open it in your dashboard:
+{{ request_url }}
+
+This alert was also sent to your backup contact.
+
+NEMI
+{% endautoescape %}

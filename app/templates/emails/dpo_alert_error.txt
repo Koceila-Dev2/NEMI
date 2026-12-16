@@ -1,0 +1,12 @@
+{% autoescape off %}The erasure of a request failed. No confirmation was sent to the requester, and some of their data may still be in the systems below.
+
+Request: {{ request_id }}
+Failed systems: {{ failed_systems }}
+Attempt: {{ attempt }}
+Due: {{ due_date }} (days left: {{ days_left }})
+
+Check the error in your dashboard, then click Retry:
+{{ request_url }}
+
+NEMI
+{% endautoescape %}
