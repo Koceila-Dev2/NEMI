@@ -12,17 +12,17 @@ urlpatterns = [
     path("requests/by-thread/<str:thread_id>/", views.ByThreadView.as_view(), name="by-thread"),
     path(
         "requests/<int:request_id>/classification/",
-        views.ClassificationStubView.as_view(),
+        views.ClassificationView.as_view(),
         name="classification",
     ),
     path(
         "requests/<int:request_id>/occurrences/",
-        views.OccurrencesStubView.as_view(),
+        views.OccurrencesView.as_view(),
         name="occurrences",
     ),
     path(
         "requests/<int:request_id>/transitions/",
-        views.TransitionStubView.as_view(),
+        views.TransitionView.as_view(),
         name="transitions",
     ),
     path("requests/<int:request_id>/mails/", views.MailView.as_view(), name="mails"),

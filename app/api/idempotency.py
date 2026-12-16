@@ -21,18 +21,21 @@ def _replay(stored: IdempotencyKey) -> Response:
     return response
 
 
-def idempotent(endpoint: str) -> Callable:
+def idempotent(endpoint: str, *, required: bool = True) -> Callable:
     """Decorate an APIView method so that it runs at most once per `Idempotency-Key`.
 
-    The key is required. Only successful (2xx) responses are stored, so a caller can fix a
-    bad request or retry after a server error with the same key. If two calls with the same
-    key race, the loser's work is rolled back and it gets the winner's response.
+    With `required=False`, a call without the header simply runs as usual.
+    Only successful (2xx) responses are stored, so a caller can fix a bad request or retry
+    after a server error with the same key. If two calls with the same key race, the loser's
+    work is rolled back and it gets the winner's response.
     """
 
     def decorator(method: Callable[..., Response]) -> Callable[..., Response]:
         @wraps(method)
         def wrapper(view: Any, request: Request, *args: Any, **kwargs: Any) -> Response:
             key = request.headers.get(HEADER, "").strip()
+            if not key and not required:
+                return method(view, request, *args, **kwargs)
             if not key:
                 return Response(
                     {"detail": f"The {HEADER} header is required."},
