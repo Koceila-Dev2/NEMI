@@ -55,4 +55,7 @@ uv run ruff check .
 uv run ruff format --check .
 ```
 
+Tests run on a throwaway SQLite database, so they never touch Supabase and need no secret.
+Set `TEST_DATABASE_URL` to run them against Postgres instead.
+
 Run `uv run ruff format .` to format the code before committing.
