@@ -68,12 +68,22 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "nemi.wsgi.application"
 
-# Defaults to a local SQLite file. Set DATABASE_URL to use Postgres (Supabase `nemi-app`).
-DATABASES = {
-    "default": env.db_url_config(
-        env.str("DATABASE_URL", default="") or f"sqlite:///{BASE_DIR / 'db.sqlite3'}"
-    ),
-}
+# Database of the NEMI app: Supabase project `nemi-app`. Defaults to a local SQLite file.
+# This is the only database Django knows about, and the only one it ever migrates.
+_default_db = env.db_url_config(
+    env.str("DATABASE_URL", default="") or f"sqlite:///{BASE_DIR / 'db.sqlite3'}"
+)
+if _default_db["ENGINE"] == "django.db.backends.postgresql":
+    _default_db.setdefault("OPTIONS", {}).setdefault(
+        "sslmode", env.str("DATABASE_SSLMODE", default="require")
+    )
+    _default_db["CONN_MAX_AGE"] = env.int("DATABASE_CONN_MAX_AGE", default=60)
+    _default_db["CONN_HEALTH_CHECKS"] = True
+DATABASES = {"default": _default_db}
+
+# Client's fake CRM: Supabase project `client-demo`. Deliberately NOT in DATABASES, so Django
+# never migrates it. Only the Supabase connector opens it, with a least-privilege role.
+CLIENT_DEMO_DATABASE_URL = env.str("CLIENT_DEMO_DATABASE_URL", default="")
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
