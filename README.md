@@ -37,7 +37,8 @@ uv run python app/manage.py runserver
 ```
 
 The app runs at http://127.0.0.1:8000 and `GET /healthz` returns `{"status": "ok"}`.
-Without `DATABASE_URL`, data goes to `app/db.sqlite3`.
+Without `DATABASE_URL`, data goes to `app/db.sqlite3`. To use the Supabase databases
+(`nemi-app` for Django, `client-demo` for the connector), follow [docs/supabase.md](docs/supabase.md).
 
 To use the admin, create a user with `uv run python app/manage.py createsuperuser`.
 
