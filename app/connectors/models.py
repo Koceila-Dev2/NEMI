@@ -9,6 +9,7 @@ class System(models.TextChoices):
     GMAIL = "gmail", "Gmail"
     SUPABASE = "supabase", "Supabase"
     HUBSPOT = "hubspot", "HubSpot"
+    AIRTABLE = "airtable", "Airtable"
 
 
 class Connector(models.Model):
