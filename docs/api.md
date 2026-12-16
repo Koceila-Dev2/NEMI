@@ -189,3 +189,22 @@ curl -s -X POST $BASE/requests/1/close/ -H "Authorization: Bearer $TOKEN"
 ```
 
 Response: `{"status": "closed"}`. Calling it again on a closed request returns `200`.
+
+## Webhooks (Django → n8n)
+
+The DPO's decisions (`dsr/decisions.py`) call n8n at `{N8N_WEBHOOK_BASE_URL}/webhook/<name>`,
+with the header `X-NEMI-Token: <DJANGO_TO_N8N_TOKEN>` and a 10-second timeout.
+
+| Decision | Status change | Webhook and body |
+| --- | --- | --- |
+| Approve | `pending_validation` → `approved` | `POST /webhook/execute-deletion` `{"request_id": 1, "attempt": 1}` |
+| Retry | `error` → `approved`, `attempt + 1` | `POST /webhook/execute-deletion` `{"request_id": 1, "attempt": 2}` |
+| Reject (reason required) | `pending_validation` or `needs_review` → `rejected` | `POST /webhook/send-refusal` `{"request_id": 1, "reason": "..."}` |
+| Confirm | `needs_review` → `pending_validation` | none |
+| Dismiss | `needs_review` → `not_applicable` | none |
+
+- A webhook is sent only once the decision is committed, and at most once per decision: a
+  double click finds the request already moved and does nothing.
+- If `execute-deletion` cannot reach n8n, the request moves to `error`, so the DPO sees it and
+  can Retry. A failed `send-refusal` is logged and the request stays `rejected`.
+- Without `N8N_WEBHOOK_BASE_URL` (local development), nothing is sent and a warning is logged.
