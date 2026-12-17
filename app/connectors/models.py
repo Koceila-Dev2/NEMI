@@ -3,6 +3,7 @@
 from django.db import models
 
 from organizations.models import Organization
+from organizations.scoping import OrganizationQuerySet
 
 
 class System(models.TextChoices):
@@ -31,6 +32,8 @@ class Connector(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    objects = OrganizationQuerySet.as_manager()
 
     class Meta:
         ordering = ["organization", "system"]
