@@ -5,6 +5,8 @@ from typing import Any
 from django import template
 from django.urls import NoReverseMatch, reverse
 
+from dashboard import display
+
 register = template.Library()
 
 
@@ -26,3 +28,21 @@ def nav_link(
     names = {url_name, *(name.strip() for name in also.split(",") if name.strip())}
     active = href is not None and current in names
     return {"href": href, "label": label, "icon": icon, "active": active}
+
+
+@register.inclusion_tag("components/status_badge.html")
+def status_badge(status: str, outcome: str = "") -> dict[str, Any]:
+    """Status pill of a request: `{% status_badge request.status %}`."""
+    return {"badge": display.status_badge(status, outcome)}
+
+
+@register.inclusion_tag("components/deadline.html")
+def deadline(request: Any) -> dict[str, Any]:
+    """Colored countdown of an open request ("12 days left"); a dash once it is final."""
+    return {"deadline": display.deadline(request.received_at, request.due_at, request.status)}
+
+
+@register.filter
+def mask_email(email: str) -> str:
+    """`{{ request.sender_email|mask_email }}` -> `j***@example.com`."""
+    return display.mask_email(email)
