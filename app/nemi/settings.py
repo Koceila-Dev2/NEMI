@@ -84,6 +84,8 @@ DATABASES = {"default": _default_db}
 # Client's fake CRM: Supabase project `client-demo`. Deliberately NOT in DATABASES, so Django
 # never migrates it. Only the Supabase connector opens it, with a least-privilege role.
 CLIENT_DEMO_DATABASE_URL = env.str("CLIENT_DEMO_DATABASE_URL", default="")
+# SSL mode of the client database when its URL does not set one.
+CLIENT_DEMO_DATABASE_SSLMODE = env.str("CLIENT_DEMO_DATABASE_SSLMODE", default="require")
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
