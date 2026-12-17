@@ -1,11 +1,14 @@
 """Base layout of the DPO pages (J7)."""
 
+import pytest
 from django.template import Context, Template
 from django.test import RequestFactory
 
+pytestmark = pytest.mark.django_db
 
-def test_dashboard_uses_the_app_layout(client) -> None:
-    response = client.get("/")
+
+def test_dashboard_uses_the_app_layout(dpo_client) -> None:
+    response = dpo_client.get("/")
 
     assert response.status_code == 200
     html = response.content.decode()
@@ -16,9 +19,9 @@ def test_dashboard_uses_the_app_layout(client) -> None:
     assert "css/nemi.css" in html
 
 
-def test_assets_are_self_hosted(client) -> None:
+def test_assets_are_self_hosted(dpo_client) -> None:
     """No font or script from a third party: visitors' IP addresses stay with us."""
-    html = client.get("/").content.decode()
+    html = dpo_client.get("/").content.decode()
 
     assert "fonts.googleapis.com" not in html
     assert "unpkg.com" not in html

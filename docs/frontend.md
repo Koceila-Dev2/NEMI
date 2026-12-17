@@ -10,11 +10,27 @@ The DPO pages are Django templates with [htmx](https://htmx.org) and Tailwind CS
 | `app/templates/layouts/app.html` | Shell of the DPO pages: dark sidebar and content area |
 | `app/templates/layouts/public.html` | Pages without sidebar: sign-in, certificate |
 | `app/templates/components/` | Logo, icons, trust badge, sidebar link, messages |
-| `app/dashboard/templatetags/nemi_ui.py` | `{% nav_link %}`: a sidebar link, active on its page, disabled until its page exists |
+| `app/dashboard/templatetags/nemi_ui.py` | `{% nav_link %}` (sidebar link), `{% status_badge %}` and `{% request_badge %}` (status words and colors), `{% deadline %}` ("12 days left": green, orange from day 20, red from day 27), filters `mask_email`, `findings`, `event_text` |
 | `app/static/css/input.css` | Source of the styles: Tailwind layers, components, page transitions |
 | `app/static/css/nemi.css` | Built, minified CSS. Committed, so the server needs no build step |
 | `tailwind.config.js` | Design tokens (colors, type, shadows) |
 | `/styleguide/` | Every component on one page, served when `DEBUG` is on |
+
+## Pages
+
+| URL | Page | What it does |
+| --- | --- | --- |
+| `/accounts/login/` | Sign in (J9) | Work email (the account's username, any case) and password. Public layout |
+| `/accounts/logout/` | Sign out | POST only, from the sidebar |
+| `/` | Dashboard (J10) | Totals, requests waiting for the DPO (to approve, in review, in error) sorted by deadline, latest requests. Refreshes every 3 s while the tab is visible (`/board/`); a newcomer glows once |
+| `/requests/<id>/` | Request detail (J11) | Assistant's summary, alerts (third party, injection, duplicate…), what was found per tool and after deletion, timeline, original message. Refreshes itself while a deletion runs |
+| `/requests/<id>/decide/` | DPO decision (J12) | POST `action` = approve, reject (with `reason`), confirm, dismiss or retry, through `dsr.decisions`. Only a DPO or admin of the organization; another organization's request is a 404 |
+| `/tools/` | Connected tools (J9) | Gmail, Supabase and Airtable with where their secret is kept (its name only); a DPO or an admin turns each one on or off and picks real or simulated mode (POST `/tools/<id>/`, a viewer gets a 403). The next tools show as "Coming soon" |
+| `/registry/` | Proofs and register (J14) | Every closed request: outcome, turnaround, email fingerprint, certificate. Counters (J16): answered, share within the deadline, time saved (estimate, 36 min per request) |
+| `/registry/export.csv` | Register export (J15) | The register as CSV for an audit: hashes, dates, outcome and certificate links, no personal data in clear |
+| `/certificates/<token>/` | Erasure certificate (J13) | Public, no login: the link of the confirmation email (`proofs.services.CERTIFICATE_PATH`). What was deleted where, the fingerprints, the certificate's SHA-256 checked again. `certificate.json` next to it serves the canonical JSON whose SHA-256 is that fingerprint |
+
+Every query goes through `for_user()` (see `docs/isolation.md`). Lists show emails masked (`c***@example.com`); a closed request shows "Anonymized". Approving needs a second click in a confirmation dialog, and the decision services ignore a second click anyway: n8n gets one webhook per decision.
 
 ## Build the CSS
 
@@ -28,7 +44,9 @@ tailwindcss -c tailwind.config.js -i app/static/css/input.css -o app/static/css/
 tailwindcss -c tailwind.config.js -i app/static/css/input.css -o app/static/css/nemi.css --watch
 ```
 
-Commit `nemi.css` together with the templates that use new classes: Tailwind only keeps the classes it finds in `app/templates/` and `app/*/templates/`.
+Commit `nemi.css` together with the templates that use new classes: Tailwind only keeps the classes it finds in the files listed under `content` in `tailwind.config.js` (templates, template tags, `dashboard/display.py`, `nemi.js`).
+
+The **CSS is up to date** check (`.github/workflows/css.yml`) rebuilds `nemi.css` with Tailwind 3.4.17 on every pull request and push that touches those files, and fails if the committed file differs.
 
 ## Design tokens
 
@@ -97,3 +115,9 @@ htmx is configured in `base.html`. `historyCacheSize` is 0: htmx does not copy v
 Fonts and scripts are served by NEMI itself: no request to Google Fonts or a CDN, so a visitor's IP address never reaches a third party.
 
 Inter is distributed under the SIL Open Font License 1.1 (`app/static/fonts/LICENSE-Inter.txt`). htmx 2.0.11 (`app/static/js/vendor/htmx.min.js`, from the `htmx.org` npm package) is distributed under the Zero-Clause BSD license.
+
+## Known limits
+
+- **Sign-in is not throttled.** Repeated wrong passwords are not slowed down or locked out. Fine for the demo; add a limit (per account and per IP) before real use.
+- **The tools settings are not read by the flows yet.** Pausing a tool or switching it to simulated mode on `/tools/` is saved and shown, but n8n does not ask for it: searches and deletions go on in every connected tool.
+

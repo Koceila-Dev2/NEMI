@@ -8,6 +8,7 @@ module.exports = {
     "./app/templates/**/*.html",
     "./app/*/templates/**/*.html",
     "./app/*/templatetags/*.py",
+    "./app/dashboard/display.py",
     "./app/static/js/nemi.js",
   ],
   theme: {

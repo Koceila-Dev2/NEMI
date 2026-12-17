@@ -1,0 +1,76 @@
+{% load nemi_ui %}
+{% comment %}
+DPO actions (J12). Deleting needs a second click in a confirmation dialog; rejecting needs a
+reason, sent to the person. Buttons are disabled while the decision is sent, and the server
+ignores a second click anyway (dsr.decisions).
+{% endcomment %}
+{% url 'dashboard:request-decide' dsr.pk as decide_url %}
+{% with status=dsr.status %}
+<section class="card p-5" id="decision">
+  <h2 class="section-title">Your decision</h2>
+
+  {% if status == "pending_validation" or status == "needs_review" or status == "error" %}
+    {% if not can_decide %}
+    <p class="mt-2 text-sm text-muted">Only a DPO or an admin of this organization can decide.</p>
+    {% else %}
+      {% if status == "pending_validation" %}
+      <p class="mt-1 text-xs text-muted">Deleted data cannot be recovered.</p>
+      <button type="button" class="btn-primary mt-4 w-full" data-dialog-open="approve-dialog">
+        {% include "components/icon.html" with name="trash" class="h-4 w-4" %} Approve deletion
+      </button>
+      {% elif status == "needs_review" %}
+      <p class="mt-1 text-xs text-muted">Confirm sends it to approval. Nothing is deleted yet.</p>
+      <form method="post" action="{{ decide_url }}" class="mt-4" hx-disabled-elt="find button">
+        {% csrf_token %}<input type="hidden" name="action" value="confirm">
+        <button type="submit" class="btn-primary w-full">Confirm: it is an erasure request</button>
+      </form>
+      <form method="post" action="{{ decide_url }}" class="mt-2" hx-disabled-elt="find button">
+        {% csrf_token %}<input type="hidden" name="action" value="dismiss">
+        <button type="submit" class="btn-secondary w-full">Dismiss: not an erasure request</button>
+      </form>
+      {% elif status == "error" %}
+      <p class="mt-1 text-xs text-muted">NEMI deletes again what is left, with a new proof.</p>
+      <form method="post" action="{{ decide_url }}" class="mt-4" hx-disabled-elt="find button">
+        {% csrf_token %}<input type="hidden" name="action" value="retry">
+        <button type="submit" class="btn-primary w-full">
+          {% include "components/icon.html" with name="rotate" class="h-4 w-4" %} Retry deletion
+        </button>
+      </form>
+      {% endif %}
+
+      {% if status != "error" %}
+      <button type="button" class="btn-secondary mt-2 w-full" data-dialog-open="reject-dialog">Reject with reason</button>
+      {% endif %}
+    {% endif %}
+
+  {% elif status == "approved" %}
+  <p class="mt-2 flex items-center gap-2 text-sm text-ink">
+    <span class="live-dot" aria-hidden="true"></span> Deleting in the connected tools…
+  </p>
+  <p class="mt-1 text-xs text-muted">Approved{% if dsr.decided_by %} by {{ dsr.decided_by.get_full_name|default:dsr.decided_by.get_username }}{% endif %} on {{ dsr.decided_at|date:"M j, H:i" }}. This page updates on its own.</p>
+
+  {% elif status == "deleted" or status == "proof_stored" %}
+  <p class="mt-2 text-sm text-success">Deleted. NEMI is sending the confirmation to the person.</p>
+  {% if dsr.certificate_token %}<a href="{% url 'dashboard:certificate' dsr.certificate_token %}" class="btn-secondary mt-4 w-full" hx-boost="false" target="_blank" rel="noopener">Open the certificate</a>{% endif %}
+
+  {% elif status == "rejected" %}
+  <p class="mt-2 text-sm text-ink">Rejected. NEMI is sending the refusal to the person.</p>
+  {% if dsr.decision_reason %}<p class="mt-2 text-xs text-muted">Reason: {{ dsr.decision_reason }}</p>{% endif %}
+
+  {% elif status == "closed" %}
+  <p class="mt-2 text-sm text-ink">{% if dsr.registry_entry.outcome == "deleted" %}Deleted and answered.{% else %}Rejected and answered.{% endif %}</p>
+  {% if dsr.certificate_sha256 %}
+  <p class="mt-3 text-xs text-muted">Certificate SHA-256</p>
+  <p class="mt-1 break-all font-mono text-xs text-ink">{{ dsr.certificate_sha256 }}</p>
+  {% if dsr.certificate_token %}<a href="{% url 'dashboard:certificate' dsr.certificate_token %}" class="btn-secondary mt-4 w-full" hx-boost="false" target="_blank" rel="noopener">Open the certificate</a>{% endif %}
+  {% endif %}
+
+  {% elif status == "not_applicable" %}
+  <p class="mt-2 text-sm text-muted">Not an erasure request: nothing to decide.</p>
+
+  {% else %}
+  <p class="mt-2 text-sm text-muted">Nothing to decide yet: NEMI is still {% if status == "needs_info" %}waiting for the person's answer{% else %}reading and searching{% endif %}.</p>
+  {% endif %}
+</section>
+
+{% endwith %}
