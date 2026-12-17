@@ -140,6 +140,21 @@ curl -s -X POST $BASE/requests/1/transitions/ \
 
 Response: `{"status": "needs_review"}`. A transition the contract does not allow gives `409`.
 
+DPO decisions are made from the dashboard only: Approve (`pending_validation -> approved`),
+Reject (`pending_validation` or `needs_review -> rejected`), Confirm
+(`needs_review -> pending_validation`), Dismiss (`needs_review -> not_applicable`) and Retry
+(`error -> approved`). Through this endpoint they give `409`:
+`{"detail": "Transition from pending_validation to approved is a DPO decision: it is made from
+the DPO dashboard.", "status": "pending_validation"}`.
+
+To test n8n workflows without the dashboard, set `INTERNAL_API_ALLOW_DPO_TRANSITIONS=True`
+(never in production or during the demo), or approve from the command line, which also sends the
+`execute-deletion` webhook like the dashboard does:
+
+```bash
+uv run python app/manage.py approve 1
+```
+
 ### Find a request by thread
 
 ```bash
