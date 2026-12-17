@@ -91,7 +91,7 @@ class DueSoonView(InternalAPIView):
         )
 
 
-# --- Stubs: contract-shaped answers, no state change. Replaced by T10. ---
+# --- Request lifecycle, connectors and proofs. ---
 
 
 class ClassificationView(InternalAPIView):
@@ -171,6 +171,9 @@ class ProofsView(InternalAPIView):
                 "certificate_sha256": outcome.request.certificate_sha256 or None,
             }
         )
+
+
+# --- Stub: contract-shaped answer, no state change. Replaced by T10. ---
 
 
 class CloseStubView(InternalAPIView):
