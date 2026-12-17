@@ -78,8 +78,7 @@ def load_customers(seed_sql: Path = SEED_SQL) -> list[Customer]:
         if row is None:
             raise SystemExit(f"Unexpected line in the customers insert: {line!r}")
         email, first_name, last_name, phone, city, _created_at = (
-            value.replace("''", "'") if value is not None else None
-            for value in row.groups()
+            value.replace("''", "'") if value is not None else None for value in row.groups()
         )
         customers.append(
             {
@@ -108,11 +107,7 @@ def load_env_file(path: Path = ENV_FILE) -> None:
 
 def to_fields(customer: Customer) -> dict[str, str]:
     """Map a customer to Airtable fields, leaving empty values out."""
-    return {
-        FIELDS[column][0]: value
-        for column, value in customer.items()
-        if value is not None
-    }
+    return {FIELDS[column][0]: value for column, value in customer.items() if value is not None}
 
 
 class AirtableTable:
@@ -142,9 +137,7 @@ class AirtableTable:
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", "replace")[:300]
             path = urllib.parse.urlsplit(url).path
-            raise AirtableError(
-                f"{method} {path} returned HTTP {exc.code}: {detail}"
-            ) from None
+            raise AirtableError(f"{method} {path} returned HTTP {exc.code}: {detail}") from None
         except urllib.error.URLError as exc:
             raise AirtableError(f"Cannot reach Airtable: {exc.reason}") from None
         finally:
@@ -166,9 +159,7 @@ class AirtableTable:
             if name not in actual:
                 problems.append(f"missing field {name!r}")
             elif actual[name] not in types:
-                problems.append(
-                    f"field {name!r} is {actual[name]}, expected {' or '.join(types)}"
-                )
+                problems.append(f"field {name!r} is {actual[name]}, expected {' or '.join(types)}")
         if problems:
             raise AirtableError("Unexpected table structure: " + "; ".join(problems))
 
