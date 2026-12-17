@@ -241,12 +241,19 @@ with the header `X-NEMI-Token: <DJANGO_TO_N8N_TOKEN>` and a 10-second timeout.
 
 | Decision | Status change | Webhook and body |
 | --- | --- | --- |
-| Approve | `pending_validation` → `approved` | `POST /webhook/execute-deletion` `{"request_id": 1, "attempt": 1}` |
-| Retry | `error` → `approved`, `attempt + 1` | `POST /webhook/execute-deletion` `{"request_id": 1, "attempt": 2}` |
-| Reject (reason required) | `pending_validation` or `needs_review` → `rejected` | `POST /webhook/send-refusal` `{"request_id": 1, "reason": "..."}` |
+| Approve | `pending_validation` → `approved` | `POST /webhook/execute-deletion` `{"request_id": 1, "attempt": 1, ...person}` |
+| Retry | `error` → `approved`, `attempt + 1` | `POST /webhook/execute-deletion` `{"request_id": 1, "attempt": 2, ...person}` |
+| Reject (reason required) | `pending_validation` or `needs_review` → `rejected` | `POST /webhook/send-refusal` `{"request_id": 1, "reason": "...", ...person}` |
 | Confirm | `needs_review` → `pending_validation` | none |
 | Dismiss | `needs_review` → `not_applicable` | none |
 
+- `...person` is who the request is about, so n8n can delete the contact and email the
+  requester without another call: `"sender_email": "jane@example.com", "first_name": "Jane",
+  "last_name": "Doe", "thread_id": "18c2f0a1b2"` (names may be empty). These fields were added
+  after the first version: a workflow that reads only `request_id` keeps working.
+- **The n8n Webhook nodes must answer immediately** (Respond: *Immediately*), not when the last
+  node finishes. Django waits at most 10 seconds and moves the request to `error` on a timeout,
+  while the deletion workflow (connectors, `proofs/`, confirmation email) can take longer.
 - A webhook is sent only once the decision is committed, and at most once per decision: a
   double click finds the request already moved and does nothing.
 - If `execute-deletion` cannot reach n8n, the request moves to `error`, so the DPO sees it and
