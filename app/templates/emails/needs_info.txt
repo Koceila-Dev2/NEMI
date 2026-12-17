@@ -1,0 +1,16 @@
+{% autoescape off %}Hello,
+
+Thank you for your request of {{ received_date }} (reference {{ request_id }}).
+
+We could not match it to a single customer account with the details we received. To make sure we act on your data, and only yours, please reply to this email with:
+
+- the email address you used with us, if it is not the one you wrote from;
+- an order number, if you have one.
+
+Please do not send a copy of an identity document. We do not need it.
+
+Your request stays open. We will continue as soon as we receive your reply, and we will answer you by {{ due_date }} at the latest.
+
+The {{ organization_name }} privacy team
+{{ dpo_email }}
+{% endautoescape %}
