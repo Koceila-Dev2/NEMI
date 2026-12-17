@@ -25,6 +25,8 @@ def idempotent(endpoint: str, *, required: bool = True) -> Callable:
     """Decorate an APIView method so that it runs at most once per `Idempotency-Key`.
 
     With `required=False`, a call without the header simply runs as usual.
+    The key is scoped to the request in the URL, so a key reused by mistake for another request
+    runs that call instead of returning the first request's answer.
     Only successful (2xx) responses are stored, so a caller can fix a bad request or retry
     after a server error with the same key. If two calls with the same key race, the loser's
     work is rolled back and it gets the winner's response.
@@ -47,7 +49,10 @@ def idempotent(endpoint: str, *, required: bool = True) -> Callable:
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
-            stored = IdempotencyKey.objects.filter(key=key, endpoint=endpoint).first()
+            scope = endpoint
+            if "request_id" in kwargs:
+                scope = f"{endpoint}:{kwargs['request_id']}"
+            stored = IdempotencyKey.objects.filter(key=key, endpoint=scope).first()
             if stored is not None:
                 return _replay(stored)
 
@@ -57,12 +62,12 @@ def idempotent(endpoint: str, *, required: bool = True) -> Callable:
                     if status.is_success(response.status_code):
                         IdempotencyKey.objects.create(
                             key=key,
-                            endpoint=endpoint,
+                            endpoint=scope,
                             response_status=response.status_code,
                             response_body=response.data,
                         )
             except IntegrityError:
-                stored = IdempotencyKey.objects.filter(key=key, endpoint=endpoint).first()
+                stored = IdempotencyKey.objects.filter(key=key, endpoint=scope).first()
                 if stored is None:
                     raise
                 return _replay(stored)

@@ -4,8 +4,12 @@ import json
 import logging
 import urllib.error
 import urllib.request
+from typing import TYPE_CHECKING
 
 from django.conf import settings
+
+if TYPE_CHECKING:
+    from dsr.models import DeletionRequest
 
 logger = logging.getLogger(__name__)
 
@@ -52,9 +56,19 @@ def post_webhook(name: str, payload: dict) -> None:
         raise WebhookError(f"{name} answered {status}")
 
 
-def execute_deletion(request_id: int, attempt: int) -> None:
-    post_webhook("execute-deletion", {"request_id": request_id, "attempt": attempt})
+def person(request: "DeletionRequest") -> dict[str, str]:
+    """Who the request is about, so n8n can delete the contact and email the requester."""
+    return {
+        "sender_email": request.sender_email,
+        "first_name": request.first_name,
+        "last_name": request.last_name,
+        "thread_id": request.thread_id,
+    }
 
 
-def send_refusal(request_id: int, reason: str) -> None:
-    post_webhook("send-refusal", {"request_id": request_id, "reason": reason})
+def execute_deletion(request_id: int, attempt: int, *, who: dict[str, str] | None = None) -> None:
+    post_webhook("execute-deletion", {"request_id": request_id, "attempt": attempt, **(who or {})})
+
+
+def send_refusal(request_id: int, reason: str, *, who: dict[str, str] | None = None) -> None:
+    post_webhook("send-refusal", {"request_id": request_id, "reason": reason, **(who or {})})

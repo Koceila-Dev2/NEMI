@@ -57,10 +57,12 @@ def _decide(
     return Decision(transition(locked, to_status, Actor.DPO, note=note), changed=True)
 
 
-def _execute_deletion_after_commit(request_id: int, attempt: int) -> None:
+def _execute_deletion_after_commit(request: DeletionRequest) -> None:
+    request_id, attempt, who = request.pk, request.attempt, webhooks.person(request)
+
     def send() -> None:
         try:
-            webhooks.execute_deletion(request_id, attempt)
+            webhooks.execute_deletion(request_id, attempt, who=who)
         except webhooks.WebhookError:
             # Make the failure visible: the DPO sees the error and can Retry.
             try:
@@ -82,7 +84,7 @@ def approve(request: DeletionRequest | int, user: AbstractBaseUser | None) -> De
         note="Approved by the DPO.",
     )
     if decision.changed:
-        _execute_deletion_after_commit(decision.request.pk, decision.request.attempt)
+        _execute_deletion_after_commit(decision.request)
     return decision
 
 
@@ -98,7 +100,7 @@ def retry(request: DeletionRequest | int, user: AbstractBaseUser | None) -> Deci
         new_attempt=True,
     )
     if decision.changed:
-        _execute_deletion_after_commit(decision.request.pk, decision.request.attempt)
+        _execute_deletion_after_commit(decision.request)
     return decision
 
 
@@ -117,11 +119,11 @@ def reject(request: DeletionRequest | int, user: AbstractBaseUser | None, reason
         reason=reason,
     )
     if decision.changed:
-        request_id = decision.request.pk
+        request_id, who = decision.request.pk, webhooks.person(decision.request)
 
         def send() -> None:
             try:
-                webhooks.send_refusal(request_id, reason)
+                webhooks.send_refusal(request_id, reason, who=who)
             except webhooks.WebhookError:
                 # rejected can only move to closed: the failure is logged by the webhook module.
                 logger.error("Refusal webhook failed for request %s", request_id)
