@@ -87,3 +87,17 @@ def test_only_http_urls_are_called(settings) -> None:
 
     with pytest.raises(webhooks.WebhookError):
         webhooks.execute_deletion(42, 1)
+
+
+def test_bodies_carry_who_the_request_is_about(n8n) -> None:
+    who = {
+        "sender_email": "jane@example.com",
+        "first_name": "Jane",
+        "last_name": "Doe",
+        "thread_id": "thread-001",
+    }
+    webhooks.execute_deletion(42, 1, who=who)
+    webhooks.send_refusal(42, "Legal obligation.", who=who)
+
+    assert n8n.calls[0]["body"] == {"request_id": 42, "attempt": 1, **who}
+    assert n8n.calls[1]["body"] == {"request_id": 42, "reason": "Legal obligation.", **who}

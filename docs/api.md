@@ -34,10 +34,6 @@ and retry with the same key.
 
 ## Status of each endpoint
 
-Endpoints marked **stub** check the body and answer in the contract's format, but change
-nothing yet. Their responses carry `X-NEMI-Stub: true`. They become real without any change to
-their request or response format.
-
 | Endpoint | State |
 | --- | --- |
 | `POST requests/` | real |
@@ -47,10 +43,10 @@ their request or response format.
 | `POST requests/{id}/classification/` | real |
 | `POST requests/{id}/occurrences/` | real (routing rules below) |
 | `POST requests/{id}/transitions/` | real |
-| `POST connectors/supabase/find/` | stub (1 row in each of the 3 tables) |
-| `POST connectors/supabase/delete/` | stub (deletes 1 row in each of the 3 tables) |
+| `POST connectors/supabase/find/` | real (client-demo, `crm` schema) |
+| `POST connectors/supabase/delete/` | real, only on an `approved` request |
 | `POST requests/{id}/proofs/` | real |
-| `POST requests/{id}/close/` | stub (always `closed`) |
+| `POST requests/{id}/close/` | real |
 
 Unknown request id: `404`. Invalid body: `400` with the field errors. A status change the
 contract does not allow: `409` with the current status,
@@ -182,7 +178,23 @@ curl -s -X POST $BASE/connectors/supabase/find/ \
 ```
 
 Same body for `connectors/supabase/delete/`. Response: `{"results": [ConnectorResult, ...]}`,
-one line per table (`customers`, `orders`, `newsletter_subscriptions`).
+one line per table (`customers`, `orders`, `newsletter_subscriptions`), always in that order.
+The search is on the email, case ignored; `first_name` and `last_name` are accepted but not used
+(one person can have two records with the same name).
+
+- **find**: `deleted = 0`, `remaining = found`. Reads only.
+- **delete**: deletes subscriptions, then orders, then customers, in one transaction, then
+  counts again for `remaining`. Several customer records for the email (the duplicate case):
+  nothing is deleted, and the `customers` line has an `error`. A replay finds nothing left:
+  every count is 0, without error.
+- `response_sha256` is the SHA-256 of the row ids found or deleted, never of personal data.
+
+| Case | Answer |
+| --- | --- |
+| Unknown `request_id` | `404` |
+| `delete/` on a request that is not `approved` | `409` `{"detail": ..., "status": "<current>"}` |
+| `delete/` with another email than the request's | `409`, nothing deleted |
+| Client database not configured or unreachable | `503` (n8n's error output) |
 
 ### Proofs
 
@@ -216,7 +228,28 @@ rebuilds it from the database, so the hash can be checked again later.
 curl -s -X POST $BASE/requests/1/close/ -H "Authorization: Bearer $TOKEN"
 ```
 
-Response: `{"status": "closed"}`. Calling it again on a closed request returns `200`.
+Call it after the confirmation mail (`proof_stored`) or the refusal mail (`rejected`) has been
+logged through `mails/`. Response: `{"status": "closed"}`. Calling it again on a closed request
+returns `200` and changes nothing.
+
+Too early: `409`. A request in another status gets the usual transition error; a request whose
+mail is not logged yet gets
+`{"detail": "...", "status": "rejected", "missing_mail": "refusal"}`.
+
+Closing, in one transaction:
+
+1. writes the registry entry: email HMAC, request type, systems with a proof, received and
+   closed dates, outcome (`deleted` or `rejected`), days to close, certificate hash;
+2. anonymizes the request: `sender_email` becomes its HMAC-SHA256 (key `NEMI_HASH_KEY`),
+   `first_name`, `last_name`, `raw_text`, `ai_reason`, `decision_reason` and the event notes are
+   emptied, `ai_summary` becomes a neutral line, `anonymized_at` is set. The Gmail ids
+   (`external_id`, `thread_id`) are kept so that a replayed intake does not create the request
+   again;
+3. moves the request to `closed`.
+
+After `closed`, no personal data is left in clear. The registry entry keeps no link that
+depends on the request: purging requests (demo reset) leaves the registry in place, with
+`request` set to null. Delete the organization's `RegistryEntry` rows explicitly to empty it.
 
 ## Webhooks (Django → n8n)
 
@@ -225,12 +258,19 @@ with the header `X-NEMI-Token: <DJANGO_TO_N8N_TOKEN>` and a 10-second timeout.
 
 | Decision | Status change | Webhook and body |
 | --- | --- | --- |
-| Approve | `pending_validation` → `approved` | `POST /webhook/execute-deletion` `{"request_id": 1, "attempt": 1}` |
-| Retry | `error` → `approved`, `attempt + 1` | `POST /webhook/execute-deletion` `{"request_id": 1, "attempt": 2}` |
-| Reject (reason required) | `pending_validation` or `needs_review` → `rejected` | `POST /webhook/send-refusal` `{"request_id": 1, "reason": "..."}` |
+| Approve | `pending_validation` → `approved` | `POST /webhook/execute-deletion` `{"request_id": 1, "attempt": 1, ...person}` |
+| Retry | `error` → `approved`, `attempt + 1` | `POST /webhook/execute-deletion` `{"request_id": 1, "attempt": 2, ...person}` |
+| Reject (reason required) | `pending_validation` or `needs_review` → `rejected` | `POST /webhook/send-refusal` `{"request_id": 1, "reason": "...", ...person}` |
 | Confirm | `needs_review` → `pending_validation` | none |
 | Dismiss | `needs_review` → `not_applicable` | none |
 
+- `...person` is who the request is about, so n8n can delete the contact and email the
+  requester without another call: `"sender_email": "jane@example.com", "first_name": "Jane",
+  "last_name": "Doe", "thread_id": "18c2f0a1b2"` (names may be empty). These fields were added
+  after the first version: a workflow that reads only `request_id` keeps working.
+- **The n8n Webhook nodes must answer immediately** (Respond: *Immediately*), not when the last
+  node finishes. Django waits at most 10 seconds and moves the request to `error` on a timeout,
+  while the deletion workflow (connectors, `proofs/`, confirmation email) can take longer.
 - A webhook is sent only once the decision is committed, and at most once per decision: a
   double click finds the request already moved and does nothing.
 - If `execute-deletion` cannot reach n8n, the request moves to `error`, so the DPO sees it and
