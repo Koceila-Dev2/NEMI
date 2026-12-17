@@ -1,5 +1,6 @@
 """Views of the DPO pages. Queries go through `for_user`: never another organization's rows."""
 
+import csv
 from typing import Any
 
 from django.conf import settings
@@ -14,7 +15,7 @@ from django.views.generic import DetailView, TemplateView, View
 from django.views.generic.detail import SingleObjectMixin
 
 from connectors.models import Connector
-from dashboard.board import board_for, found_rows, requests_for
+from dashboard.board import board_for, found_rows, register_for, requests_for
 from dashboard.forms import SignInForm
 from dsr import decisions
 from dsr.models import DeletionRequest, Status
@@ -252,3 +253,58 @@ def certificate_json(request: HttpRequest, token: str) -> JsonResponse:
     response["X-Robots-Tag"] = "noindex, nofollow"
     response["Content-Disposition"] = f'inline; filename="nemi-certificate-{dsr.pk}.json"'
     return response
+
+
+class RegisterView(HtmxLoginRequiredMixin, TemplateView):
+    """Proofs and register (J14): every closed request, its outcome and its certificate."""
+
+    template_name = "dashboard/register.html"
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        return {**super().get_context_data(**kwargs), "register": register_for(self.request.user)}
+
+
+REGISTER_CSV_COLUMNS = (
+    "request_id",
+    "organization",
+    "request_type",
+    "outcome",
+    "received_at",
+    "closed_at",
+    "days_to_close",
+    "systems",
+    "email_sha256",
+    "certificate_sha256",
+    "certificate_url",
+)
+
+
+class RegisterExportView(RegisterView):
+    """The register as CSV, for an audit (J15). Hashes only: no personal data in clear."""
+
+    def get(self, request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponse:
+        response = HttpResponse(content_type="text/csv; charset=utf-8")
+        response["Content-Disposition"] = 'attachment; filename="nemi-register.csv"'
+        writer = csv.writer(response)
+        writer.writerow(REGISTER_CSV_COLUMNS)
+        for entry in register_for(request.user).entries:
+            token = entry.request.certificate_token if entry.request else None
+            url = ""
+            if token and entry.certificate_sha256:
+                url = request.build_absolute_uri(reverse("dashboard:certificate", args=[token]))
+            writer.writerow(
+                [
+                    entry.request_id or "",
+                    entry.organization.slug,
+                    entry.request_type,
+                    entry.outcome,
+                    entry.received_at.isoformat(),
+                    entry.closed_at.isoformat(),
+                    entry.days_to_close,
+                    " ".join(entry.systems or []),
+                    entry.email_sha256,
+                    entry.certificate_sha256,
+                    url,
+                ]
+            )
+        return response

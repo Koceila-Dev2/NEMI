@@ -9,6 +9,8 @@ from dashboard.views import (
     CertificateView,
     DecisionView,
     HomeView,
+    RegisterExportView,
+    RegisterView,
     RequestDetailView,
     ToolsView,
     certificate_json,
@@ -22,6 +24,8 @@ urlpatterns = [
     path("requests/<int:pk>/", RequestDetailView.as_view(), name="request-detail"),
     path("requests/<int:pk>/decide/", DecisionView.as_view(), name="request-decide"),
     path("tools/", ToolsView.as_view(), name="tools"),
+    path("registry/", RegisterView.as_view(), name="registry"),
+    path("registry/export.csv", RegisterExportView.as_view(), name="registry-export"),
     # Public, opened from the confirmation email. proofs.services.CERTIFICATE_PATH builds
     # this same URL: keep them equal (a test checks it).
     path("certificates/<str:token>/", CertificateView.as_view(), name="certificate"),
