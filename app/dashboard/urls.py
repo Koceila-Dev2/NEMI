@@ -4,11 +4,12 @@ from django.conf import settings
 from django.urls import path
 from django.views.generic import TemplateView
 
+from dashboard.views import HomeView
+
 app_name = "dashboard"
 
 urlpatterns = [
-    # Empty dashboard of the base layout (J7). J10 replaces it with the list of requests.
-    path("", TemplateView.as_view(template_name="dashboard/home.html"), name="home"),
+    path("", HomeView.as_view(), name="home"),
 ]
 
 if settings.DEBUG:
