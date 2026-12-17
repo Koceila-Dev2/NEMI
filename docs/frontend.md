@@ -10,11 +10,24 @@ The DPO pages are Django templates with [htmx](https://htmx.org) and Tailwind CS
 | `app/templates/layouts/app.html` | Shell of the DPO pages: dark sidebar and content area |
 | `app/templates/layouts/public.html` | Pages without sidebar: sign-in, certificate |
 | `app/templates/components/` | Logo, icons, trust badge, sidebar link, messages |
-| `app/dashboard/templatetags/nemi_ui.py` | `{% nav_link %}`: a sidebar link, active on its page, disabled until its page exists |
+| `app/dashboard/templatetags/nemi_ui.py` | `{% nav_link %}` (sidebar link), `{% status_badge %}` and `{% request_badge %}` (status words and colors), `{% deadline %}` ("12 days left": green, orange from day 20, red from day 27), filters `mask_email`, `findings`, `event_text` |
 | `app/static/css/input.css` | Source of the styles: Tailwind layers, components, page transitions |
 | `app/static/css/nemi.css` | Built, minified CSS. Committed, so the server needs no build step |
 | `tailwind.config.js` | Design tokens (colors, type, shadows) |
 | `/styleguide/` | Every component on one page, served when `DEBUG` is on |
+
+## Pages
+
+| URL | Page | What it does |
+| --- | --- | --- |
+| `/accounts/login/` | Sign in (J9) | Work email (the account's username, any case) and password. Public layout |
+| `/accounts/logout/` | Sign out | POST only, from the sidebar |
+| `/` | Dashboard (J10) | Totals, requests waiting for the DPO (to approve, in review, in error) sorted by deadline, latest requests. Refreshes every 3 s while the tab is visible (`/board/`); a newcomer glows once |
+| `/requests/<id>/` | Request detail (J11) | Assistant's summary, alerts (third party, injection, duplicate…), what was found per tool and after deletion, timeline, original message. Refreshes itself while a deletion runs |
+| `/requests/<id>/decide/` | DPO decision (J12) | POST `action` = approve, reject (with `reason`), confirm, dismiss or retry, through `dsr.decisions`. Only a DPO or admin of the organization; another organization's request is a 404 |
+| `/tools/` | Connected tools (J9) | Enabled connectors, where their secret is kept (its name only), next tools as "Coming soon" |
+
+Every query goes through `for_user()` (see `docs/isolation.md`). Lists show emails masked (`c***@example.com`); a closed request shows "Anonymized". Approving needs a second click in a confirmation dialog, and the decision services ignore a second click anyway: n8n gets one webhook per decision.
 
 ## Build the CSS
 

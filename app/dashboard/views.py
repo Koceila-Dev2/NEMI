@@ -1,1 +1,196 @@
-"""Views for the dashboard app."""
+"""Views of the DPO pages. Queries go through `for_user`: never another organization's rows."""
+
+from typing import Any
+
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth import views as auth_views
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.contrib.auth.views import redirect_to_login
+from django.core.exceptions import PermissionDenied
+from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
+from django.urls import reverse, reverse_lazy
+from django.views.generic import DetailView, TemplateView, View
+from django.views.generic.detail import SingleObjectMixin
+
+from connectors.models import Connector
+from dashboard.board import board_for, found_rows, requests_for
+from dashboard.forms import SignInForm
+from dsr import decisions
+from dsr.models import DeletionRequest, Status
+from dsr.routing import is_identity_result
+from dsr.services import TransitionNotAllowed
+from organizations.models import Membership
+from organizations.scoping import OrganizationScopedMixin
+
+DECIDING_ROLES = (Membership.Role.ADMIN, Membership.Role.DPO)
+# Statuses that move on their own: the detail page refreshes itself until they settle.
+MOVING_STATUSES = (
+    Status.RECEIVED,
+    Status.CLASSIFIED,
+    Status.APPROVED,
+    Status.DELETED,
+    Status.PROOF_STORED,
+    Status.REJECTED,
+)
+
+
+def can_decide(user: Any, request: DeletionRequest) -> bool:
+    """Only a DPO or an admin of the request's organization decides; a viewer only reads."""
+    return Membership.objects.filter(
+        user=user, organization_id=request.organization_id, role__in=DECIDING_ROLES
+    ).exists()
+
+
+class SignInView(auth_views.LoginView):
+    """Sign-in page. A signed-in user goes straight to the dashboard."""
+
+    template_name = "dashboard/sign_in.html"
+    authentication_form = SignInForm
+    redirect_authenticated_user = True
+    next_page = reverse_lazy("dashboard:home")
+
+
+class SignOutView(auth_views.LogoutView):
+    """Sign-out (POST only), back to the sign-in page."""
+
+    next_page = reverse_lazy("login")
+
+
+class HtmxLoginRequiredMixin(LoginRequiredMixin):
+    """A fragment requested by htmx after the session ended sends the whole page to sign-in,
+    instead of swapping the sign-in page into a corner of the dashboard."""
+
+    def handle_no_permission(self) -> HttpResponse:
+        if self.request.headers.get("HX-Request") and not self.request.user.is_authenticated:
+            login = redirect_to_login("/", settings.LOGIN_URL)
+            return HttpResponse(headers={"HX-Redirect": login["Location"]})
+        return super().handle_no_permission()
+
+
+class HomeView(HtmxLoginRequiredMixin, TemplateView):
+    """Dashboard: what waits for the DPO, the latest requests, the totals."""
+
+    template_name = "dashboard/home.html"
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        return {**super().get_context_data(**kwargs), "board": board_for(self.request.user)}
+
+
+class BoardView(HomeView):
+    """The dashboard's content alone, fetched by htmx every 3 seconds."""
+
+    template_name = "dashboard/_board.html"
+
+
+class RequestDetailView(HtmxLoginRequiredMixin, OrganizationScopedMixin, DetailView):
+    """One request: summary, what was found, timeline. Another organization's is a 404."""
+
+    model = DeletionRequest
+    template_name = "dashboard/request_detail.html"
+    context_object_name = "dsr"
+
+    def get_queryset(self):
+        return requests_for(self.request.user).select_related("organization")
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        context = super().get_context_data(**kwargs)
+        context["events"] = self.object.events.order_by("created_at", "pk")
+        rows = found_rows(self.object, self.request.user)
+        context["found_rows"] = rows
+        context["after_deletion"] = any(row.remaining is not None for row in rows)
+        context["can_decide"] = can_decide(self.request.user, self.object)
+        context["duplicate"] = any(
+            (result.get("found") or 0) > 1
+            for result in self.object.occurrences or []
+            if is_identity_result(result)
+        )
+        context["moving"] = self.object.status in MOVING_STATUSES
+        return context
+
+
+class DecisionView(HtmxLoginRequiredMixin, OrganizationScopedMixin, SingleObjectMixin, View):
+    """POST a DPO decision on a request: approve, reject, confirm, dismiss or retry.
+
+    The decision services lock the request and ignore a second click, so n8n is called once.
+    """
+
+    model = DeletionRequest
+    http_method_names = ["post"]
+
+    def post(self, request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponse:
+        dsr = self.get_object()  # 404 for another organization
+        if not can_decide(request.user, dsr):
+            raise PermissionDenied("Only a DPO or an admin can decide.")
+        action = request.POST.get("action", "")
+        try:
+            decision = self._decide(action, dsr, request)
+        except decisions.ReasonRequired:
+            messages.error(request, "Write the reason sent to the person, then reject again.")
+        except TransitionNotAllowed:
+            dsr.refresh_from_db()
+            messages.info(
+                request, f"Nothing done: this request is now {dsr.get_status_display().lower()}."
+            )
+        else:
+            if decision is None:
+                messages.error(request, "Unknown action.")
+            elif decision.changed:
+                messages.success(request, DONE[action])
+            else:
+                messages.info(request, "Already done: nothing was sent twice.")
+        return HttpResponseRedirect(reverse("dashboard:request-detail", args=[dsr.pk]))
+
+    def _decide(self, action: str, dsr: DeletionRequest, request: HttpRequest):
+        user = request.user
+        if action == "approve":
+            return decisions.approve(dsr, user)
+        if action == "reject":
+            return decisions.reject(dsr, user, request.POST.get("reason", ""))
+        if action == "confirm":
+            return decisions.confirm(dsr, user)
+        if action == "dismiss":
+            return decisions.dismiss(dsr, user)
+        if action == "retry":
+            return decisions.retry(dsr, user)
+        return None
+
+
+DONE = {
+    "approve": "Deletion approved. NEMI is deleting the data now.",
+    "reject": "Request rejected. NEMI sends the refusal to the person.",
+    "confirm": "Confirmed. The request now waits for your approval.",
+    "dismiss": "Dismissed: not an erasure request.",
+    "retry": "Retry sent. NEMI is deleting what is left.",
+}
+
+
+# What each tool does for NEMI, and the tools announced next.
+TOOL_ROLES = {
+    "gmail": "Receives the requests and sends the answers.",
+    "supabase": "Customer profile, orders and newsletter: searched, then deleted together.",
+    "airtable": "Contact list: searched, then deleted.",
+    "hubspot": "CRM contacts: searched, then deleted with the GDPR delete.",
+}
+COMING_SOON = ("HubSpot", "Brevo", "Shopify", "Google Sheets", "Mailchimp", "Stripe")
+
+
+class ToolsView(HtmxLoginRequiredMixin, TemplateView):
+    """Connected tools of the user's organizations; the next ones are shown as coming soon."""
+
+    template_name = "dashboard/tools.html"
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        connectors = list(
+            Connector.objects.for_user(self.request.user)
+            .filter(enabled=True)
+            .order_by("system", "organization")
+        )
+        for connector in connectors:
+            connector.role = TOOL_ROLES.get(connector.system, "")
+        connected = {connector.get_system_display() for connector in connectors}
+        return {
+            **super().get_context_data(**kwargs),
+            "connectors": connectors,
+            "coming_soon": [name for name in COMING_SOON if name not in connected],
+        }

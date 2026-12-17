@@ -101,6 +101,15 @@
     @apply h-1.5 w-1.5 rounded-full bg-current;
   }
 
+  /* Confirmation dialogs (native <dialog>, opened by nemi.js). */
+  .dialog {
+    @apply m-auto w-[calc(100%-2rem)] max-w-md rounded-lg border border-line bg-white p-6 text-ink shadow-card;
+  }
+  .dialog::backdrop {
+    background: rgb(10 10 37 / 0.45);
+    backdrop-filter: blur(2px);
+  }
+
   /* Tables */
   .table-wrap {
     @apply overflow-hidden rounded-lg border border-line;
@@ -225,11 +234,49 @@
   animation: rise-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
+/* A request that just arrived on the dashboard: it rises in and glows for a moment. */
+@keyframes arrive {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+    background-color: theme("colors.brand.soft");
+  }
+  20% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+.row-new > td {
+  animation: arrive 2.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* "Live" dot of the dashboard, which refreshes itself. */
+@keyframes ping {
+  75%,
+  100% {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+}
+.live-dot {
+  @apply relative inline-flex h-2 w-2 rounded-full bg-success;
+}
+.live-dot::after {
+  content: "";
+  @apply absolute inset-0 rounded-full bg-success;
+  animation: ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
   ::view-transition-old(*),
   ::view-transition-new(*),
   .fade-in,
+  .row-new > td,
+  .live-dot::after,
   .htmx-request .progress-bar {
     animation: none !important;
   }

@@ -1,0 +1,44 @@
+{% comment %}What the DPO must know before deciding. Each alert says what happened and what to do.{% endcomment %}
+{% with status=dsr.status %}
+  {% if dsr.ai_injection_suspected %}
+  <div class="mb-4 flex gap-3 rounded-lg border border-danger/20 bg-danger-soft p-4 text-sm text-danger" role="note">
+    {% include "components/icon.html" with name="alert" class="mt-0.5 h-5 w-5" %}
+    <div><p class="font-semibold">The message tries to give orders to the assistant</p>
+      <p class="mt-1 text-ink/80">NEMI ignored them. Nothing is deleted without your approval, and only the sender's own data can be.{% if dsr.ai_reason %} Assistant's note: {{ dsr.ai_reason }}{% endif %}</p></div>
+  </div>
+  {% endif %}
+  {% if dsr.ai_third_party %}
+  <div class="mb-4 flex gap-3 rounded-lg border border-warning/20 bg-warning-soft p-4 text-sm text-warning" role="note">
+    {% include "components/icon.html" with name="alert" class="mt-0.5 h-5 w-5" %}
+    <div><p class="font-semibold">Sent on behalf of someone else</p>
+      <p class="mt-1 text-ink/80">Erasing another person's data needs their own request or a proof of mandate. Reject with a reason, or confirm only if the sender is entitled to ask.</p></div>
+  </div>
+  {% endif %}
+  {% if dsr.ai_type == "other_right" %}
+  <div class="mb-4 flex gap-3 rounded-lg border border-action/20 bg-action-soft p-4 text-sm text-action" role="note">
+    {% include "components/icon.html" with name="info" class="mt-0.5 h-5 w-5" %}
+    <div><p class="font-semibold">This looks like another GDPR right, not an erasure</p>
+      <p class="mt-1 text-ink/80">{{ dsr.ai_reason|default:"For example access or rectification. Answer it through the right process, then reject or dismiss it here." }}</p></div>
+  </div>
+  {% elif status == "needs_review" and not dsr.ai_third_party and not dsr.ai_injection_suspected %}
+  <div class="mb-4 flex gap-3 rounded-lg border border-action/20 bg-action-soft p-4 text-sm text-action" role="note">
+    {% include "components/icon.html" with name="info" class="mt-0.5 h-5 w-5" %}
+    <div><p class="font-semibold">The assistant is not sure how to read this request</p>
+      <p class="mt-1 text-ink/80">{{ dsr.ai_reason|default:"Read the original message, then confirm, dismiss or reject it." }}</p></div>
+  </div>
+  {% endif %}
+  {% if status == "needs_info" %}
+  <div class="mb-4 flex gap-3 rounded-lg border border-action/20 bg-action-soft p-4 text-sm text-action" role="note">
+    {% include "components/icon.html" with name="info" class="mt-0.5 h-5 w-5" %}
+    <div><p class="font-semibold">{% if duplicate %}More than one profile matches this address{% else %}Nobody matches this address{% endif %}</p>
+      <p class="mt-1 text-ink/80">NEMI asked the person for more details and deletes nothing meanwhile. Their answer comes back in the same thread.</p></div>
+  </div>
+  {% endif %}
+  {% if status == "error" %}
+  <div class="mb-4 flex gap-3 rounded-lg border border-danger/20 bg-danger-soft p-4 text-sm text-danger" role="alert">
+    {% include "components/icon.html" with name="alert" class="mt-0.5 h-5 w-5" %}
+    <div><p class="font-semibold">A tool still holds data after the deletion</p>
+      <p class="mt-1 text-ink/80">Retry the deletion. If it fails again, check the tool's connection in Connected tools.</p></div>
+  </div>
+  {% endif %}
+{% endwith %}
