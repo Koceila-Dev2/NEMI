@@ -16,18 +16,10 @@ from dsr.models import DeletionRequest, Status
 from organizations.models import Organization
 from proofs import services as proof_services
 
-STUB_HEADER = "X-NEMI-Stub"
-
 
 class InternalAPIView(APIView):
     authentication_classes = [ServiceTokenAuthentication]
     permission_classes = [IsServiceClient]
-
-
-def _stub(data: dict, code: int = status.HTTP_200_OK) -> Response:
-    response = Response(data, status=code)
-    response[STUB_HEADER] = "true"
-    return response
 
 
 def _valid(serializer_class: type, request: Request) -> dict:
@@ -173,10 +165,8 @@ class ProofsView(InternalAPIView):
         )
 
 
-# --- Stub: contract-shaped answer, no state change. Replaced by T10. ---
-
-
-class CloseStubView(InternalAPIView):
+class CloseView(InternalAPIView):
     def post(self, request: Request, request_id: int) -> Response:
         get_object_or_404(DeletionRequest, pk=request_id)
-        return _stub({"status": Status.CLOSED})
+        closed = proof_services.close_request(request_id)
+        return Response({"status": closed.status})

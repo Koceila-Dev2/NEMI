@@ -34,10 +34,6 @@ and retry with the same key.
 
 ## Status of each endpoint
 
-Endpoints marked **stub** check the body and answer in the contract's format, but change
-nothing yet. Their responses carry `X-NEMI-Stub: true`. They become real without any change to
-their request or response format.
-
 | Endpoint | State |
 | --- | --- |
 | `POST requests/` | real |
@@ -50,7 +46,7 @@ their request or response format.
 | `POST connectors/supabase/find/` | real (client-demo, `crm` schema) |
 | `POST connectors/supabase/delete/` | real, only on an `approved` request |
 | `POST requests/{id}/proofs/` | real |
-| `POST requests/{id}/close/` | stub (always `closed`) |
+| `POST requests/{id}/close/` | real |
 
 Unknown request id: `404`. Invalid body: `400` with the field errors. A status change the
 contract does not allow: `409` with the current status,
@@ -232,7 +228,28 @@ rebuilds it from the database, so the hash can be checked again later.
 curl -s -X POST $BASE/requests/1/close/ -H "Authorization: Bearer $TOKEN"
 ```
 
-Response: `{"status": "closed"}`. Calling it again on a closed request returns `200`.
+Call it after the confirmation mail (`proof_stored`) or the refusal mail (`rejected`) has been
+logged through `mails/`. Response: `{"status": "closed"}`. Calling it again on a closed request
+returns `200` and changes nothing.
+
+Too early: `409`. A request in another status gets the usual transition error; a request whose
+mail is not logged yet gets
+`{"detail": "...", "status": "rejected", "missing_mail": "refusal"}`.
+
+Closing, in one transaction:
+
+1. writes the registry entry: email HMAC, request type, systems with a proof, received and
+   closed dates, outcome (`deleted` or `rejected`), days to close, certificate hash;
+2. anonymizes the request: `sender_email` becomes its HMAC-SHA256 (key `NEMI_HASH_KEY`),
+   `first_name`, `last_name`, `raw_text`, `ai_reason`, `decision_reason` and the event notes are
+   emptied, `ai_summary` becomes a neutral line, `anonymized_at` is set. The Gmail ids
+   (`external_id`, `thread_id`) are kept so that a replayed intake does not create the request
+   again;
+3. moves the request to `closed`.
+
+After `closed`, no personal data is left in clear. The registry entry keeps no link that
+depends on the request: purging requests (demo reset) leaves the registry in place, with
+`request` set to null. Delete the organization's `RegistryEntry` rows explicitly to empty it.
 
 ## Webhooks (Django → n8n)
 

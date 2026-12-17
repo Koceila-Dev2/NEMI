@@ -27,7 +27,7 @@ urlpatterns = [
     ),
     path("requests/<int:request_id>/mails/", views.MailView.as_view(), name="mails"),
     path("requests/<int:request_id>/proofs/", views.ProofsView.as_view(), name="proofs"),
-    path("requests/<int:request_id>/close/", views.CloseStubView.as_view(), name="close"),
+    path("requests/<int:request_id>/close/", views.CloseView.as_view(), name="close"),
     path("connectors/supabase/find/", views.SupabaseFindView.as_view(), name="supabase-find"),
     path(
         "connectors/supabase/delete/",
