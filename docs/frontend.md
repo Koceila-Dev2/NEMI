@@ -41,7 +41,9 @@ tailwindcss -c tailwind.config.js -i app/static/css/input.css -o app/static/css/
 tailwindcss -c tailwind.config.js -i app/static/css/input.css -o app/static/css/nemi.css --watch
 ```
 
-Commit `nemi.css` together with the templates that use new classes: Tailwind only keeps the classes it finds in `app/templates/` and `app/*/templates/`.
+Commit `nemi.css` together with the templates that use new classes: Tailwind only keeps the classes it finds in the files listed under `content` in `tailwind.config.js` (templates, template tags, `dashboard/display.py`, `nemi.js`).
+
+The **CSS is up to date** check (`.github/workflows/css.yml`) rebuilds `nemi.css` with Tailwind 3.4.17 on every pull request and push that touches those files, and fails if the committed file differs.
 
 ## Design tokens
 

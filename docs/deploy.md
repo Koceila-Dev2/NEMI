@@ -30,6 +30,8 @@ docker run --rm -p 8000:8000 -e SECRET_KEY=local -e DATABASE_URL=sqlite:////tmp/
 | Serverless (sleep when idle) | Off, so the first request of the demo does not wait for a cold start |
 | Public networking | Generate a `*.up.railway.app` domain |
 
+Keep **one replica**. The container runs `migrate` each time it starts (`Dockerfile`), and two replicas starting together would run the same migrations at the same time. Before adding replicas, move `migrate` to a release step (Railway's pre-deploy command) and take it out of the start command.
+
 ## Deploy from the command line
 
 Until Railway can read the repository, deploy with the [Railway CLI](https://docs.railway.com/cli). Deploy an export of a commit rather than your working copy, so that local files such as `.env` never leave your machine:
