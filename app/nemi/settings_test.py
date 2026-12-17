@@ -12,6 +12,7 @@ DATABASES = {
         env.str("TEST_DATABASE_URL", default="") or f"sqlite:///{BASE_DIR / 'test.sqlite3'}"
     ),
 }
+NEMI_HASH_KEY = "test-hash-key"
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 # Tests render templates without running `collectstatic` first, so WhiteNoise has nothing to
 # serve.
