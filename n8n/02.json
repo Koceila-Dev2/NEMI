@@ -1,0 +1,827 @@
+{
+  "name": "NEMI V2 - 02 - Approved erasure",
+  "active": false,
+  "nodes": [
+    {
+      "name": "Receive Django decision",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        368
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "execute-deletion",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      }
+    },
+    {
+      "name": "Configure Django and tenant",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        368
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const api='https://django.example.com/api/internal/';\nconst organization_slug='demo-shop';\nconst {request_id,attempt=1,thread_id,sender_email,first_name='',last_name='',reason=''}=$json.body||{};\nif(!Number.isSafeInteger(request_id)||request_id<1||!Number.isSafeInteger(attempt)||attempt<1||!thread_id||!/^[a-zA-Z0-9_-]+$/.test(thread_id)||typeof sender_email!=='string')throw Error('Invalid decision');\nconst allowDeletion=false;\nconst target=String(sender_email||'').trim().toLowerCase();\nconst base='SET_AIRTABLE_BASE_ID', table='SET_AIRTABLE_TABLE_ID', field='Email';\nconst valid=x=>typeof x==='string'&&/^[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,}$/.test(x);\nif(!valid(target))throw Error(\"Verify target\");\nconst url='https://api.airtable.com/v0/'+base+'/'+table;\nconst query=url+'?maxRecords=2&fields%5B%5D='+encodeURIComponent(field)+'&filterByFormula='+encodeURIComponent('LOWER(TRIM({'+field+'}))=\"'+target+'\"');\nreturn {json:{api,organization_slug,request_id,attempt,thread_id,sender_email,first_name,last_name,reason,allowDeletion,query,url,field,target}};"
+      }
+    },
+    {
+      "name": "Read committed decision by thread",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        448,
+        368
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $(\"Configure Django and tenant\").item.json.api+'requests/by-thread/'+encodeURIComponent($(\"Configure Django and tenant\").item.json.thread_id)+'/' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "options": {
+          "timeout": 30000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "name": "Stop and flag integration failure",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        2912,
+        336
+      ],
+      "parameters": {
+        "errorType": "errorMessage",
+        "errorMessage": "NEMI integration failed. Reconcile this request before retrying."
+      }
+    },
+    {
+      "name": "Decision matches this request?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        288
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.status === 'approved' && String($json.request_id)===String($(\"Configure Django and tenant\").item.json.request_id) && $(\"Configure Django and tenant\").item.json.allowDeletion===true }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Delete Supabase through Django",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        896,
+        288
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $(\"Configure Django and tenant\").item.json.api+'connectors/supabase/delete/' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "={{ 'erase:'+$(\"Configure Django and tenant\").item.json.request_id+':'+$(\"Configure Django and tenant\").item.json.attempt }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({request_id:$(\"Configure Django and tenant\").item.json.request_id,email:$(\"Configure Django and tenant\").item.json.target,first_name:$(\"Configure Django and tenant\").item.json.first_name,last_name:$(\"Configure Django and tenant\").item.json.last_name}) }}",
+        "options": {
+          "timeout": 30000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "name": "Store per-source evidence",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1344,
+        224
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($(\"Configure Django and tenant\").item.json.api + 'requests/'+$(\"Configure Django and tenant\").item.json.request_id+'/proofs/') }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "={{ 'proofs:'+$(\"Configure Django and tenant\").item.json.request_id+':'+$(\"Configure Django and tenant\").item.json.attempt }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({attempt:$(\"Configure Django and tenant\").item.json.attempt,results:$json.results}) }}",
+        "options": {
+          "timeout": 30000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "name": "Check every approved object",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        224
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const info=$('Inspect database deletion').item.json;\nconst id=$('Require unique CRM target').item.json.id;\nconst a=$json.records;\nif(!Array.isArray(a))throw Error('Missing CRM recheck');\nconst removed=info.mayDelete&&$('Remove CRM record').item.json.deleted===true&&$('Remove CRM record').item.json.id===id;\nconst hash=require('crypto').createHash('sha256').update(JSON.stringify(id?[id]:[])).digest('hex');\nconst results=[...info.results,{system:'airtable',object:'contact',found:id?1:0,deleted:removed?1:0,remaining:a.length,response_sha256:hash,error:(id&&!removed)||a.length?'CRM check failed':null}];\nconst verified=results.every(x=>x.error===null&&x.remaining===0&&x.found===x.deleted&&/^[a-f0-9]{64}$/.test(x.response_sha256));\nreturn {json:{verified,results}};"
+      }
+    },
+    {
+      "name": "Verified and proof stored?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1568,
+        144
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $(\"Check every approved object\").item.json.verified === true && $json.status === 'proof_stored' && /^https:\\/\\//.test($json.certificate_url || '') && /^[a-f0-9]{64}$/.test($json.certificate_sha256 || '') }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Reserve final mail",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1792,
+        224
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($(\"Configure Django and tenant\").item.json.api + 'requests/'+$(\"Configure Django and tenant\").item.json.request_id+'/mails/') }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "={{ 'mail:confirmation:'+$(\"Configure Django and tenant\").item.json.request_id }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({mail_type:\"confirmation\"}) }}",
+        "options": {
+          "timeout": 30000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "name": "Send confirmation",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2240,
+        144
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $(\"Configure Django and tenant\").item.json.sender_email }}",
+        "subject": "Decision on your privacy request",
+        "emailType": "text",
+        "message": "={{ \"We have processed your erasure request for the systems listed in the certificate. Certificate: \"+$(\"Store per-source evidence\").item.json.certificate_url+\" | SHA-256: \"+$(\"Store per-source evidence\").item.json.certificate_sha256+\" | You may lodge a complaint with the CNIL.\" }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "name": "Close and minimize record",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2688,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($(\"Configure Django and tenant\").item.json.api + 'requests/'+$(\"Configure Django and tenant\").item.json.request_id+'/close/') }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "={{ 'close:'+$(\"Configure Django and tenant\").item.json.request_id }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({}) }}",
+        "options": {
+          "timeout": 30000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "name": "Send once?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2016,
+        144
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.send === true }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Gmail accepted?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2464,
+        80
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ typeof $json.id === 'string' && $json.id.length > 0 }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Check CRM before deletion",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        950,
+        -380
+      ],
+      "parameters": {
+        "url": "={{ $(\"Configure Django and tenant\").item.json.query }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "airtableTokenApi",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 15000
+        },
+        "method": "GET"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "name": "Require unique CRM target",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1170,
+        -380
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const a=$json.records,c=$(\"Configure Django and tenant\").item.json;\nif(!Array.isArray(a)||a.length>1||$json.offset||a.some(r=>!/^rec[a-zA-Z0-9]+$/.test(r.id)||String(r.fields?.[c.field]||'').trim().toLowerCase()!==c.target))throw Error('Ambiguous CRM target');\nreturn {json:{id:a[0]?.id||''}};"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "name": "Inspect database deletion",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1500,
+        -370
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const r=$json.results,objects=['customers','orders','newsletter_subscriptions'];if(!Array.isArray(r)||r.length!==3||!objects.every(t=>r.some(x=>x.system==='supabase'&&x.object===t)))throw Error('Incomplete Supabase response');return {json:{results:r,mayDelete:r.every(x=>x.remaining===0&&x.error===null)&&!!$('Require unique CRM target').item.json.id}};"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "name": "Remove CRM record?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1720,
+        -380
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.mayDelete === true }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Remove CRM record",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1940,
+        -400
+      ],
+      "parameters": {
+        "url": "={{ $(\"Configure Django and tenant\").item.json.url+'/'+$(\"Require unique CRM target\").item.json.id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "airtableTokenApi",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 15000
+        },
+        "method": "DELETE"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "name": "Verify CRM after deletion",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2160,
+        -330
+      ],
+      "parameters": {
+        "url": "={{ $(\"Configure Django and tenant\").item.json.query }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "airtableTokenApi",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 15000
+        },
+        "method": "GET"
+      },
+      "onError": "continueErrorOutput"
+    }
+  ],
+  "connections": {
+    "Receive Django decision": {
+      "main": [
+        [
+          {
+            "node": "Configure Django and tenant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configure Django and tenant": {
+      "main": [
+        [
+          {
+            "node": "Read committed decision by thread",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Store per-source evidence": {
+      "main": [
+        [
+          {
+            "node": "Verified and proof stored?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop and flag integration failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check every approved object": {
+      "main": [
+        [
+          {
+            "node": "Store per-source evidence",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verified and proof stored?": {
+      "main": [
+        [
+          {
+            "node": "Reserve final mail",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop and flag integration failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reserve final mail": {
+      "main": [
+        [
+          {
+            "node": "Send once?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop and flag integration failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send confirmation": {
+      "main": [
+        [
+          {
+            "node": "Gmail accepted?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop and flag integration failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Close and minimize record": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Stop and flag integration failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send once?": {
+      "main": [
+        [
+          {
+            "node": "Send confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail accepted?": {
+      "main": [
+        [
+          {
+            "node": "Close and minimize record",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop and flag integration failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check CRM before deletion": {
+      "main": [
+        [
+          {
+            "node": "Require unique CRM target",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop and flag integration failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Require unique CRM target": {
+      "main": [
+        [
+          {
+            "node": "Delete Supabase through Django",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop and flag integration failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Inspect database deletion": {
+      "main": [
+        [
+          {
+            "node": "Remove CRM record?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop and flag integration failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remove CRM record": {
+      "main": [
+        [
+          {
+            "node": "Verify CRM after deletion",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop and flag integration failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify CRM after deletion": {
+      "main": [
+        [
+          {
+            "node": "Check every approved object",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop and flag integration failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remove CRM record?": {
+      "main": [
+        [
+          {
+            "node": "Remove CRM record",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Verify CRM after deletion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete Supabase through Django": {
+      "main": [
+        [
+          {
+            "node": "Inspect database deletion",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop and flag integration failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read committed decision by thread": {
+      "main": [
+        [
+          {
+            "node": "Decision matches this request?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop and flag integration failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decision matches this request?": {
+      "main": [
+        [
+          {
+            "node": "Check CRM before deletion",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop and flag integration failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Europe/Paris",
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  }
+}
