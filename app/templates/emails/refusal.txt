@@ -1,0 +1,14 @@
+{% autoescape off %}Hello,
+
+We have reviewed your request of {{ received_date }} (reference {{ request_id }}). We cannot act on it, for the following reason:
+
+{{ reason }}
+
+If you disagree with this decision, you can lodge a complaint with the CNIL, the French data protection authority:
+- online: https://www.cnil.fr/fr/plaintes
+- by post: CNIL, 3 place de Fontenoy, TSA 80715, 75334 Paris Cedex 07, France
+
+You can also take the matter to court (Article 12(4) of the GDPR). For any question, write to our data protection officer at {{ dpo_email }}.
+
+The {{ organization_name }} privacy team
+{% endautoescape %}

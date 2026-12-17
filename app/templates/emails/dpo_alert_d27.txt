@@ -1,0 +1,13 @@
+{% autoescape off %}Urgent: a request is still open and its one-month deadline ends on {{ due_date }}. After that date, the answer is late.
+
+Request: {{ request_id }}
+Received: {{ received_date }}
+Due: {{ due_date }} (days left: {{ days_left }})
+
+Open it in your dashboard now:
+{{ request_url }}
+
+This alert was also sent to your backup contact.
+
+NEMI
+{% endautoescape %}

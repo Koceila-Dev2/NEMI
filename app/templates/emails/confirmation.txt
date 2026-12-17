@@ -1,0 +1,19 @@
+{% autoescape off %}Hello,
+
+Your request of {{ received_date }} (reference {{ request_id }}) is complete. On {{ completed_date }}, we erased your personal data from:
+
+{{ systems }}
+
+After the erasure, we searched each of these systems again: none of your data remains in them.
+
+Your erasure certificate lists each system and the time of each erasure:
+{{ certificate_url }}
+
+Its SHA-256 fingerprint proves that it has not been changed since it was issued:
+{{ certificate_sha256 }}
+
+We keep a record that we handled your request, so that we can show we met our obligations. This record contains neither your name nor your email address, only a fingerprint of the address.
+
+The {{ organization_name }} privacy team
+{{ dpo_email }}
+{% endautoescape %}

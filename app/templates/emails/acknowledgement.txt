@@ -1,0 +1,11 @@
+{% autoescape off %}Hello,
+
+We received your request about your personal data on {{ received_date }}. Its reference is {{ request_id }}.
+
+Our data protection officer reviews every request before anything is done with your data. You will receive our answer by {{ due_date }} at the latest, within the one-month limit set by Article 12(3) of the GDPR.
+
+If we need more information to identify you, we will reply to this email. You do not need to do anything for now.
+
+The {{ organization_name }} privacy team
+{{ dpo_email }}
+{% endautoescape %}

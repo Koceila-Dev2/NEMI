@@ -1,0 +1,12 @@
+{% autoescape off %}A request needs your review. Nothing has been deleted: NEMI waits for your decision.
+
+Request: {{ request_id }}
+Reason: {{ review_reason }}
+Received: {{ received_date }}
+Due: {{ due_date }} (days left: {{ days_left }})
+
+Open it in your dashboard to confirm, reject or dismiss it:
+{{ request_url }}
+
+NEMI
+{% endautoescape %}
