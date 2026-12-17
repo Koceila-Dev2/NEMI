@@ -4,6 +4,7 @@ from typing import Any
 
 from django import template
 from django.urls import NoReverseMatch, reverse
+from django.utils.html import format_html
 
 from dashboard import display
 
@@ -46,3 +47,41 @@ def deadline(request: Any) -> dict[str, Any]:
 def mask_email(email: str) -> str:
     """`{{ request.sender_email|mask_email }}` -> `j***@example.com`."""
     return display.mask_email(email)
+
+
+@register.filter
+def findings(occurrences: list[dict] | None) -> display.Findings:
+    """`{{ request.occurrences|findings }}` -> "5 records in 2 tools"."""
+    return display.findings(occurrences)
+
+
+@register.simple_tag
+def request_badge(request: Any) -> str:
+    """Status pill of a request; a closed one shows its outcome (Deleted, Rejected)."""
+    entry = getattr(request, "registry_entry", None) if request.status == "closed" else None
+    badge = display.status_badge(request.status, entry.outcome if entry else "")
+    return format_html('<span class="badge {}">{}</span>', badge.css, badge.label)
+
+
+@register.filter
+def object_label(obj: str) -> str:
+    """`customers` -> "Customer profile"."""
+    return display.object_label(obj)
+
+
+@register.filter
+def system_label(system: str) -> str:
+    """`supabase` -> "Supabase"."""
+    return display.system_label(system)
+
+
+@register.filter
+def event_text(to_status: str) -> str:
+    """Sentence of the timeline for the status an event reached."""
+    return display.event_text(to_status)
+
+
+@register.filter
+def actor_label(actor: str) -> str:
+    """`agent` -> "Assistant"."""
+    return display.ACTOR_LABELS.get(actor, actor)

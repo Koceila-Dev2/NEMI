@@ -1,0 +1,39 @@
+{% load nemi_ui %}
+{% comment %}Confirmation dialogs of the decision card, outside the columns so their spacing
+rules do not move them. Opened by nemi.js ([data-dialog-open]).{% endcomment %}
+{% url 'dashboard:request-decide' dsr.pk as decide_url %}
+{% with status=dsr.status %}
+{% if can_decide and status == "pending_validation" %}
+<dialog id="approve-dialog" class="dialog" aria-labelledby="approve-title">
+  <form method="post" action="{{ decide_url }}" hx-disabled-elt="find button">
+    {% csrf_token %}<input type="hidden" name="action" value="approve">
+    <h2 id="approve-title" class="text-h3">Delete this person's data?</h2>
+    <p class="mt-2 text-sm text-muted">
+      NEMI deletes {{ dsr.occurrences|findings }}, checks that nothing is left and
+      sends the confirmation with its certificate. This cannot be undone.
+    </p>
+    <div class="mt-6 flex justify-end gap-2">
+      <button type="button" class="btn-secondary" data-dialog-close>Cancel</button>
+      <button type="submit" class="btn-danger">Approve deletion</button>
+    </div>
+  </form>
+</dialog>
+{% endif %}
+
+{% if can_decide and status == "pending_validation" or can_decide and status == "needs_review" %}
+<dialog id="reject-dialog" class="dialog" aria-labelledby="reject-title">
+  <form method="post" action="{{ decide_url }}" hx-disabled-elt="find button">
+    {% csrf_token %}<input type="hidden" name="action" value="reject">
+    <h2 id="reject-title" class="text-h3">Reject this request</h2>
+    <p class="mt-2 text-sm text-muted">The reason goes into the refusal email, with the right to complain to the CNIL. Nothing is deleted.</p>
+    <label class="field-label mt-4" for="reject-reason">Reason sent to the person</label>
+    <textarea id="reject-reason" name="reason" class="field" rows="4" required maxlength="1000"
+      placeholder="You wrote on behalf of someone else. They can send their own request."></textarea>
+    <div class="mt-6 flex justify-end gap-2">
+      <button type="button" class="btn-secondary" data-dialog-close>Cancel</button>
+      <button type="submit" class="btn-primary">Reject and notify</button>
+    </div>
+  </form>
+</dialog>
+{% endif %}
+{% endwith %}

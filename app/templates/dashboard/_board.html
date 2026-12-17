@@ -1,0 +1,82 @@
+{% load nemi_ui %}
+{% with to_act=board.to_act %}
+<div class="grid gap-4 sm:grid-cols-3">
+  <section class="card p-5">
+    <p class="text-sm font-semibold text-ink">{{ to_act|length }} request{{ to_act|length|pluralize }} waiting for you</p>
+    <p class="mt-1 text-xs text-muted">
+      {% if to_act %}Most urgent: {% deadline to_act.0 %}{% else %}Nothing to decide right now{% endif %}
+    </p>
+  </section>
+  <section class="card p-5">
+    <p class="text-sm font-semibold {% if board.overdue %}text-danger{% else %}text-ink{% endif %}">{{ board.overdue }} overdue request{{ board.overdue|pluralize }}</p>
+    <p class="mt-1 text-xs text-muted">
+      {% if board.overdue %}The legal deadline has passed: answer them first{% elif board.open_requests %}All {{ board.open_requests }} open request{{ board.open_requests|pluralize }} are on time{% else %}No open request{% endif %}
+    </p>
+  </section>
+  <section class="card p-5">
+    <p class="text-sm font-semibold text-ink">{{ board.tools|length }} tool{{ board.tools|length|pluralize }} connected</p>
+    <p class="mt-1 truncate text-xs text-muted">
+      {% for tool in board.tools %}{{ tool.get_system_display }}{% if not forloop.last %}, {% endif %}{% empty %}Connect a tool to search it{% endfor %}
+    </p>
+  </section>
+</div>
+
+<section class="card mt-6 p-5">
+  <h2 class="section-title mb-4">Waiting for you</h2>
+  {% if to_act %}
+  <div class="table-wrap overflow-x-auto">
+    <table class="table">
+      <thead>
+        <tr><th>Person</th><th>Received</th><th>Time left</th><th>Found</th><th>Status</th><th><span class="sr-only">Action</span></th></tr>
+      </thead>
+      <tbody>
+        {% for item in to_act %}
+        <tr data-request-id="{{ item.pk }}">
+          <td>{% include "components/person.html" with request_obj=item %}</td>
+          <td class="whitespace-nowrap">{{ item.received_at|date:"M j" }}</td>
+          <td class="whitespace-nowrap">{% deadline item %}</td>
+          <td class="whitespace-nowrap">{{ item.occurrences|findings }}</td>
+          <td class="whitespace-nowrap">{% request_badge item %}</td>
+          <td class="text-right"><a href="{% url 'dashboard:request-detail' item.pk %}" class="btn-primary py-1.5">Review</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="flex flex-col items-center px-6 py-10 text-center">
+    <span class="mb-3 grid h-11 w-11 place-items-center rounded-full bg-success-soft text-success">
+      {% include "components/icon.html" with name="check" class="h-5 w-5" %}
+    </span>
+    <p class="text-sm font-medium text-ink">Nothing waiting for you</p>
+    <p class="mt-1 max-w-sm text-sm text-muted">When a request needs your decision, it appears here on its own, with the time left to answer.</p>
+  </div>
+  {% endif %}
+</section>
+
+<section class="card mt-6 p-5">
+  <h2 class="section-title mb-4">Latest requests</h2>
+  {% if board.latest %}
+  <div class="table-wrap overflow-x-auto">
+    <table class="table">
+      <thead>
+        <tr><th>Person</th><th>Received</th><th>Time left</th><th>Status</th><th><span class="sr-only">Details</span></th></tr>
+      </thead>
+      <tbody>
+        {% for item in board.latest %}
+        <tr data-request-id="{{ item.pk }}">
+          <td>{% include "components/person.html" with request_obj=item %}</td>
+          <td class="whitespace-nowrap">{{ item.received_at|date:"M j" }}</td>
+          <td class="whitespace-nowrap">{% deadline item %}</td>
+          <td class="whitespace-nowrap">{% request_badge item %}</td>
+          <td class="text-right"><a href="{% url 'dashboard:request-detail' item.pk %}" class="text-sm font-medium">Details</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="text-sm text-muted">No request yet. When someone asks to have their data deleted, the request appears here on its own.</p>
+  {% endif %}
+</section>
+{% endwith %}

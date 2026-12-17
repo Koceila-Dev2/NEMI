@@ -1,0 +1,44 @@
+{% extends "layouts/app.html" %}
+{% comment %}Connected tools (J9). Secrets never reach this page: only where they are kept.{% endcomment %}
+{% block title %}Connected tools{% endblock %}
+{% block page_title %}Connected tools{% endblock %}
+{% block page_subtitle %}Where NEMI looks for a person, and deletes them once you approve.{% endblock %}
+
+{% block content %}
+<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+  {% for connector in connectors %}
+  <section class="card flex flex-col p-5">
+    <div class="flex items-start justify-between gap-3">
+      <span class="grid h-9 w-9 place-items-center rounded-lg bg-brand-soft text-sm font-bold text-brand" aria-hidden="true">{{ connector.get_system_display|first }}</span>
+      <span class="badge bg-success-soft text-success">Connected</span>
+    </div>
+    <h2 class="mt-3 text-sm font-semibold text-ink">{{ connector.get_system_display }}</h2>
+    <p class="mt-1 flex-1 text-sm text-muted">{{ connector.role }}</p>
+    <dl class="mt-4 space-y-1 border-t border-line pt-3 text-xs text-muted">
+      <div class="flex justify-between gap-2"><dt>Mode</dt><dd class="text-ink">{{ connector.get_mode_display }}</dd></div>
+      {% if connector.credential_ref %}<div class="flex justify-between gap-2"><dt>Secret kept in</dt><dd class="truncate font-mono text-ink">{{ connector.credential_ref }}</dd></div>{% endif %}
+      {% if connectors|length > 1 and connector.organization_id != connectors.0.organization_id %}<div class="flex justify-between gap-2"><dt>Organization</dt><dd class="text-ink">{{ connector.organization.name }}</dd></div>{% endif %}
+    </dl>
+  </section>
+  {% empty %}
+  <section class="card p-5 sm:col-span-2 lg:col-span-3">
+    <p class="text-sm text-muted">No tool connected yet. Ask your NEMI contact to connect your inbox and your customer tools.</p>
+  </section>
+  {% endfor %}
+
+  {% for name in coming_soon %}
+  <section class="flex flex-col rounded-lg border border-dashed border-line p-5 opacity-70" aria-disabled="true">
+    <div class="flex items-start justify-between gap-3">
+      <span class="grid h-9 w-9 place-items-center rounded-lg bg-line-soft text-sm font-bold text-muted" aria-hidden="true">{{ name|first }}</span>
+      <span class="badge bg-line-soft text-muted">Coming soon</span>
+    </div>
+    <h2 class="mt-3 text-sm font-semibold text-muted">{{ name }}</h2>
+  </section>
+  {% endfor %}
+</div>
+
+<p class="mt-6 flex items-center gap-2 text-xs text-muted">
+  {% include "components/icon.html" with name="shield" class="h-4 w-4" %}
+  Access keys stay in the automation's vault. NEMI keeps only their name, and each tool's access is limited to reading and deleting customer data.
+</p>
+{% endblock %}

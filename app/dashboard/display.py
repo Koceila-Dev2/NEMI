@@ -107,3 +107,75 @@ def mask_email(email: str) -> str:
     if not at or not local or not domain:
         return f"{email[:8]}…" if len(email) > 8 else email
     return f"{local[0]}***@{domain}"
+
+
+@dataclass(frozen=True)
+class Findings:
+    """What the lookup found: "5 records in 2 tools"."""
+
+    records: int
+    systems: list[str]
+
+    def __str__(self) -> str:
+        return self.label
+
+    @property
+    def label(self) -> str:
+        if not self.records:
+            return "Nothing found"
+        records = f"{self.records} record{'s' if self.records > 1 else ''}"
+        tools = len(self.systems)
+        return f"{records} in {tools} tool{'s' if tools > 1 else ''}"
+
+
+def findings(occurrences: list[dict] | None) -> Findings:
+    """Totals of the connector results stored on a request."""
+    records = 0
+    systems: list[str] = []
+    for result in occurrences or []:
+        found = result.get("found") or 0
+        records += found
+        if found and result.get("system") not in systems:
+            systems.append(result.get("system"))
+    return Findings(records=records, systems=systems)
+
+
+OBJECT_LABELS = {
+    "customers": "Customer profile",
+    "orders": "Orders",
+    "newsletter_subscriptions": "Newsletter subscriptions",
+    "contacts": "Contact",
+    "contact": "Contact",
+}
+SYSTEM_LABELS = {"supabase": "Supabase", "airtable": "Airtable", "hubspot": "HubSpot"}
+
+
+def object_label(obj: str) -> str:
+    return OBJECT_LABELS.get(obj, obj.replace("_", " ").capitalize())
+
+
+def system_label(system: str) -> str:
+    return SYSTEM_LABELS.get(system, system.capitalize())
+
+
+ACTOR_LABELS = {"agent": "Assistant", "dpo": "DPO", "system": "NEMI"}
+
+# One sentence per status reached, as the DPO reads the timeline.
+EVENT_TEXT = {
+    Status.RECEIVED: "Request received",
+    Status.CLASSIFIED: "Read and classified by the assistant",
+    Status.NOT_APPLICABLE: "Not a request about personal data: closed",
+    Status.NEEDS_REVIEW: "Sent to you for review",
+    Status.NEEDS_INFO: "More information asked from the person",
+    Status.PENDING_VALIDATION: "Person found: waiting for your approval",
+    Status.APPROVED: "Deletion approved",
+    Status.REJECTED: "Request rejected",
+    Status.DELETED: "Deleted in every tool, nothing left",
+    Status.ERROR: "A tool still holds data: deletion stopped",
+    Status.PROOF_STORED: "Proof and certificate stored",
+    Status.CLOSED: "Answer sent, request closed and anonymized",
+}
+
+
+def event_text(to_status: str) -> str:
+    return EVENT_TEXT.get(to_status, to_status.replace("_", " ").capitalize())
