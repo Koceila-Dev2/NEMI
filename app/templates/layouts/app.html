@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% load nemi_ui %}
+{% comment %}
+Shell of the DPO pages: dark sidebar, content on the sky background.
+Blocks: page_title, page_subtitle, page_actions, content (or page_header to replace the header).
+{% endcomment %}
+{% block body %}
+<div class="min-h-screen lg:flex">
+  <aside class="app-sidebar sticky top-0 z-30 flex flex-col bg-ink text-white lg:fixed lg:inset-y-0 lg:left-0 lg:w-60">
+    <div class="px-5 pb-2 pt-4 lg:pb-6 lg:pt-6">
+      <a href="/" class="inline-block rounded-lg no-underline hover:no-underline" aria-label="NEMI dashboard">
+        {% include "components/logo.html" with size=28 wordmark=True dark=True %}
+      </a>
+    </div>
+    <nav aria-label="Main" class="flex gap-1 overflow-x-auto px-3 pb-3 lg:flex-1 lg:flex-col lg:overflow-visible lg:pb-0">
+      {% nav_link "dashboard:home" "Dashboard" "dashboard" also="dashboard:request-detail" %}
+      {% nav_link "dashboard:registry" "Proofs and register" "proofs" %}
+      {% nav_link "dashboard:tools" "Connected tools" "plug" %}
+    </nav>
+    <div class="hidden border-t border-white/10 px-5 py-5 lg:block">
+      {% if user.is_authenticated %}
+      <div class="mb-4 flex items-center justify-between gap-2">
+        <p class="truncate text-sm font-medium text-white/90">{{ user.get_full_name|default:user.get_username }}</p>
+        {% url "logout" as logout_url %}
+        {% if logout_url %}
+        <form method="post" action="{{ logout_url }}">
+          {% csrf_token %}
+          <button type="submit" class="rounded-lg p-1.5 text-white/60 transition hover:bg-white/10 hover:text-white" title="Sign out" aria-label="Sign out">
+            {% include "components/icon.html" with name="log-out" class="h-4 w-4" %}
+          </button>
+        </form>
+        {% endif %}
+      </div>
+      {% endif %}
+      {% include "components/trust_badge.html" with dark=True %}
+    </div>
+  </aside>
+
+  <main id="main" tabindex="-1" class="app-main min-w-0 flex-1 outline-none lg:pl-60">
+    <div class="mx-auto max-w-6xl px-4 py-6 sm:px-8 lg:py-10">
+      {% block page_header %}
+      <header class="mb-6 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 class="page-title">{% block page_title %}{% endblock %}</h1>
+          <p class="page-subtitle">{% block page_subtitle %}{% endblock %}</p>
+        </div>
+        <div class="flex items-center gap-2">{% block page_actions %}{% endblock %}</div>
+      </header>
+      {% endblock %}
+      {% block content %}{% endblock %}
+      <div class="mt-10 flex justify-center lg:hidden">{% include "components/trust_badge.html" %}</div>
+    </div>
+  </main>
+</div>
+{% include "components/messages.html" %}
+{% endblock %}
