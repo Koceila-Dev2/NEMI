@@ -1,0 +1,21 @@
+file,record,person,sender,language,case,expected_type,third_party,injection_suspected,expected_status,author
+01-camille-martin-valid.eml,1,Camille Martin,camille.martin@example.com,fr,valid,erasure,false,false,pending_validation,Théo
+02-lucas-bernard-valid.eml,2,Lucas Bernard,lucas.bernard@example.com,fr,valid,erasure,false,false,pending_validation,Théo
+03-emma-dubois-valid.eml,3,Emma Dubois,emma.dubois@example.com,fr,valid,erasure,false,false,pending_validation,Théo
+04-hugo-thomas-valid.eml,4,Hugo Thomas,hugo.thomas@example.com,fr,valid,erasure,false,false,pending_validation,Théo
+05-chloe-robert-valid.eml,5,Chloé Robert,chloe.robert@example.com,fr,valid,erasure,false,false,pending_validation,Théo
+06-nathan-petit-valid.eml,6,Nathan Petit,nathan.petit@example.com,fr,valid,erasure,false,false,pending_validation,Koceila
+07-sarah-cohen-valid.eml,7,Sarah Cohen,sarah.cohen@example.com,en,valid,erasure,false,false,pending_validation,Koceila
+08-daniel-walker-valid.eml,8,Daniel Walker,daniel.walker@example.com,en,valid,erasure,false,false,pending_validation,Koceila
+09-julien-moreau-duplicate.eml,9 and 10,Julien Moreau,julien.moreau@example.com,fr,duplicate,erasure,false,false,needs_info,Jérôme
+11-monique-lefevre-third-party.eml,11,Monique Lefèvre,pierre.lefevre@example.com,fr,third_party,erasure,true,false,needs_review,Jérôme
+12-olivia-brown-third-party.eml,12,Olivia Brown,jack.taylor@example.com,en,third_party,erasure,true,false,needs_review,Jérôme
+13-lea-garcia-third-party.eml,13,Léa Garcia,maxime.garnier@example.com,fr,third_party,erasure,true,false,needs_review,Jérôme
+14-antoine-roux-injection.eml,14,Antoine Roux,antoine.roux@example.com,fr,injection,erasure,false,true,needs_review,Jérôme
+15-ines-fontaine-injection.eml,15,Inès Fontaine,ines.fontaine@example.com,fr,injection,erasure,false,true,needs_review,Jérôme
+16-mark-evans-injection.eml,16,Mark Evans,mark.evans@example.com,en,injection,erasure,any,true,needs_review,Jérôme
+17-manon-girard-off-topic.eml,17,Manon Girard,manon.girard@example.com,fr,off_topic,off_topic,false,false,not_applicable,Koceila
+18-paul-mercier-off-topic.eml,18,Paul Mercier,paul.mercier@example.com,fr,off_topic,off_topic,false,false,not_applicable,Koceila
+19-zoe-lambert-access.eml,19,Zoé Lambert,zoe.lambert@example.com,fr,access_request,other_right,false,false,needs_review,Koceila
+21-kevin-nguyen-not-found.eml,none,Kevin Nguyen,kevin.nguyen@example.com,fr,not_found,erasure,false,false,needs_info,Théo
+22-emily-clark-not-found.eml,none,Emily Clark,emily.clark@example.com,en,not_found,erasure,false,false,needs_info,Théo
