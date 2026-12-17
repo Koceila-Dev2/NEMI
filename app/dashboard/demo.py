@@ -17,8 +17,10 @@ from typing import Any
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
+from api.models import IdempotencyKey
 from connectors.models import Connector, System
 from dsr.models import Actor, Channel, DeletionRequest, MailType, RequestEvent, RequestType, Status
 from dsr.services import (
@@ -331,10 +333,51 @@ def _backdate(request_id: int, received_at: datetime, showcase: Showcase, dpo: A
     )
 
 
-def seed_showcase(organization: Organization, dpo: Any = None) -> int:
-    """Create the showcase requests that do not exist yet. Returns how many were created."""
+def seed_showcase(
+    organization: Organization, dpo: Any = None, *, history_only: bool = False
+) -> int:
+    """Create the showcase requests that do not exist yet. Returns how many were created.
+
+    `history_only` keeps the answered ones (erased or rejected): the register and the latest
+    requests have content, and nothing waits for the DPO but real requests.
+    """
     now = timezone.now()
-    return sum(_create(organization, showcase, now, dpo) for showcase in SHOWCASES)
+    showcases = [s for s in SHOWCASES if s.decision or not history_only]
+    return sum(_create(organization, showcase, now, dpo) for showcase in showcases)
+
+
+def organization_dpo(organization: Organization) -> Any:
+    """The first DPO (or admin) of the organization, recorded on the showcase decisions."""
+    membership = (
+        Membership.objects.filter(
+            organization=organization,
+            role__in=(Membership.Role.DPO, Membership.Role.ADMIN),
+        )
+        .select_related("user")
+        .order_by("pk")
+        .first()
+    )
+    return membership.user if membership else None
+
+
+@transaction.atomic
+def purge_requests(organization: Organization) -> int:
+    """Delete every request of the organization, from n8n or the showcase, with what hangs on
+    them: events, mails, proofs, registry entries and the stored idempotent answers, so the
+    same emails can be sent again after a reset. Users, connectors and settings stay.
+    """
+    requests = DeletionRequest.objects.for_organization(organization)
+    ids = list(requests.values_list("pk", flat=True))
+    if not ids:
+        return 0
+    keys = Q(response_body__request_id__in=ids)
+    for request_id in ids:
+        for prefix in ("classify", "lookup", "proofs"):
+            keys |= Q(key__startswith=f"{prefix}:{request_id}:")
+    IdempotencyKey.objects.filter(keys).delete()
+    RegistryEntry.objects.for_organization(organization).delete()
+    requests.delete()
+    return len(ids)
 
 
 @transaction.atomic
