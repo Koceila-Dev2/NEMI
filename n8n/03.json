@@ -1,0 +1,405 @@
+{
+  "name": "NEMI V2 - 03 - Reasoned refusal",
+  "active": false,
+  "nodes": [
+    {
+      "name": "Receive Django decision",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        288
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "send-refusal",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      }
+    },
+    {
+      "name": "Configure Django and tenant",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        288
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const api='https://django.example.com/api/internal/';\nconst organization_slug='demo-shop';\nconst {request_id,attempt=1,thread_id,sender_email,first_name='',last_name='',reason=''}=$json.body||{};\nif(!Number.isSafeInteger(request_id)||request_id<1||!Number.isSafeInteger(attempt)||attempt<1||!thread_id||!/^[a-zA-Z0-9_-]+$/.test(thread_id)||typeof sender_email!=='string')throw Error('Invalid decision');\nif(typeof reason!=='string'||!reason.trim())throw Error('Missing refusal reason');\nconst target=String(sender_email||'').trim().toLowerCase();\nconst base='SET_AIRTABLE_BASE_ID', table='SET_AIRTABLE_TABLE_ID', field='Email';\nconst valid=x=>typeof x==='string'&&/^[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,}$/.test(x);\nif(!valid(target))throw Error(\"Verify target\");\nconst url='https://api.airtable.com/v0/'+base+'/'+table;\nconst query=url+'?maxRecords=2&fields%5B%5D='+encodeURIComponent(field)+'&filterByFormula='+encodeURIComponent('LOWER(TRIM({'+field+'}))=\"'+target+'\"');\nreturn {json:{api,organization_slug,request_id,attempt,thread_id,sender_email,first_name,last_name,reason,query,url,field,target}};"
+      }
+    },
+    {
+      "name": "Read committed decision by thread",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        448,
+        288
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $(\"Configure Django and tenant\").item.json.api+'requests/by-thread/'+encodeURIComponent($(\"Configure Django and tenant\").item.json.thread_id)+'/' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "options": {
+          "timeout": 30000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "name": "Stop and flag integration failure",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        2016,
+        272
+      ],
+      "parameters": {
+        "errorType": "errorMessage",
+        "errorMessage": "NEMI integration failed. Reconcile this request before retrying."
+      }
+    },
+    {
+      "name": "Decision matches this request?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        224
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.status === 'rejected' && String($json.request_id)===String($(\"Configure Django and tenant\").item.json.request_id) }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Reserve final mail",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        896,
+        224
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($(\"Configure Django and tenant\").item.json.api + 'requests/'+$(\"Configure Django and tenant\").item.json.request_id+'/mails/') }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "={{ 'mail:refusal:'+$(\"Configure Django and tenant\").item.json.request_id }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({mail_type:\"refusal\"}) }}",
+        "options": {
+          "timeout": 30000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "name": "Send refusal",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1344,
+        144
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $(\"Configure Django and tenant\").item.json.sender_email }}",
+        "subject": "Decision on your privacy request",
+        "emailType": "text",
+        "message": "={{ \"We cannot grant your request. Reason: \"+$(\"Configure Django and tenant\").item.json.reason+\" You may lodge a complaint with the CNIL and seek a judicial remedy.\" }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "name": "Close and minimize record",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1792,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($(\"Configure Django and tenant\").item.json.api + 'requests/'+$(\"Configure Django and tenant\").item.json.request_id+'/close/') }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "={{ 'close:'+$(\"Configure Django and tenant\").item.json.request_id }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({}) }}",
+        "options": {
+          "timeout": 30000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "name": "Send once?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1120,
+        144
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.send === true }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Gmail accepted?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1568,
+        80
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ typeof $json.id === 'string' && $json.id.length > 0 }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Receive Django decision": {
+      "main": [
+        [
+          {
+            "node": "Configure Django and tenant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configure Django and tenant": {
+      "main": [
+        [
+          {
+            "node": "Read committed decision by thread",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reserve final mail": {
+      "main": [
+        [
+          {
+            "node": "Send once?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop and flag integration failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send refusal": {
+      "main": [
+        [
+          {
+            "node": "Gmail accepted?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop and flag integration failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Close and minimize record": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Stop and flag integration failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send once?": {
+      "main": [
+        [
+          {
+            "node": "Send refusal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail accepted?": {
+      "main": [
+        [
+          {
+            "node": "Close and minimize record",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop and flag integration failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read committed decision by thread": {
+      "main": [
+        [
+          {
+            "node": "Decision matches this request?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop and flag integration failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decision matches this request?": {
+      "main": [
+        [
+          {
+            "node": "Reserve final mail",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop and flag integration failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Europe/Paris",
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  }
+}
