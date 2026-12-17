@@ -1,0 +1,92 @@
+{% extends "layouts/app.html" %}
+{% comment %}
+The building blocks of the pages, served at /styleguide/ when DEBUG is on. Sample data only.
+{% endcomment %}
+{% block title %}Style guide{% endblock %}
+{% block page_title %}Style guide{% endblock %}
+{% block page_subtitle %}Colors, type and components of the DPO pages.{% endblock %}
+{% block page_actions %}<a href="/" class="btn-secondary">Back to dashboard</a>{% endblock %}
+
+{% block content %}
+<div class="grid gap-6">
+  <section class="card p-6">
+    <h2 class="section-title mb-4">Colors · each one has a fixed meaning</h2>
+    <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      <div><div class="h-12 rounded-lg bg-ink"></div><p class="mt-2 text-sm font-medium">Night ink</p><p class="text-xs text-muted">ink · text, sidebar</p></div>
+      <div><div class="h-12 rounded-lg bg-brand"></div><p class="mt-2 text-sm font-medium">NEMI indigo</p><p class="text-xs text-muted">brand · logo, accents</p></div>
+      <div><div class="h-12 rounded-lg bg-action"></div><p class="mt-2 text-sm font-medium">Action indigo</p><p class="text-xs text-muted">action · buttons, links</p></div>
+      <div><div class="h-12 rounded-lg bg-success"></div><p class="mt-2 text-sm font-medium">Compliant teal</p><p class="text-xs text-muted">success · deleted, connected</p></div>
+      <div><div class="h-12 rounded-lg bg-warning"></div><p class="mt-2 text-sm font-medium">Deadline orange</p><p class="text-xs text-muted">warning · deadline, info</p></div>
+      <div><div class="h-12 rounded-lg bg-danger"></div><p class="mt-2 text-sm font-medium">Deletion raspberry</p><p class="text-xs text-muted">danger · irreversible</p></div>
+      <div><div class="h-12 rounded-lg bg-muted"></div><p class="mt-2 text-sm font-medium">Slate</p><p class="text-xs text-muted">muted · secondary text</p></div>
+      <div><div class="h-12 rounded-lg border border-line bg-line"></div><p class="mt-2 text-sm font-medium">Mist</p><p class="text-xs text-muted">line · borders</p></div>
+      <div><div class="h-12 rounded-lg border border-line bg-canvas"></div><p class="mt-2 text-sm font-medium">Sky</p><p class="text-xs text-muted">canvas · background</p></div>
+    </div>
+  </section>
+
+  <section class="card p-6">
+    <h2 class="section-title mb-4">Type · Inter</h2>
+    <p class="text-h1">Heading 1 · 32 / 40</p>
+    <p class="text-h2">Heading 2 · 24 / 32</p>
+    <p class="text-h3">Heading 3 · 20 / 28</p>
+    <p class="mt-2">Body · 16 / 24. Polite and direct, short sentences.</p>
+    <p class="text-sm text-muted">Small · 14 / 20, secondary text.</p>
+    <p class="eyebrow mt-2">Label · 12 / 16</p>
+  </section>
+
+  <div class="grid gap-6 lg:grid-cols-2">
+    <section class="card p-6">
+      <h2 class="section-title mb-4">Buttons · an action verb, never "OK"</h2>
+      <div class="flex flex-wrap gap-3">
+        <button class="btn-primary">{% include "components/icon.html" with name="alert" class="h-4 w-4" %}Approve deletion</button>
+        <button class="btn-secondary">Reject with reason</button>
+        <button class="btn-danger">Delete permanently</button>
+        <button class="btn-ghost">Cancel</button>
+        <button class="btn-primary" disabled>Deleting…</button>
+      </div>
+    </section>
+
+    <section class="card p-6">
+      <h2 class="section-title mb-4">Statuses · dot + word, never color alone</h2>
+      <div class="flex flex-wrap gap-2">
+        <span class="badge bg-brand-soft text-action">To approve</span>
+        <span class="badge bg-warning-soft text-warning">Needs review</span>
+        <span class="badge bg-warning-soft text-warning">Needs info</span>
+        <span class="badge bg-success-soft text-success">Deleted</span>
+        <span class="badge bg-danger-soft text-danger">Rejected</span>
+        <span class="badge bg-danger-soft text-danger">Error</span>
+        <span class="badge bg-line-soft text-muted">Closed</span>
+      </div>
+    </section>
+  </div>
+
+  <div class="grid gap-6 lg:grid-cols-2">
+    <section class="card p-6">
+      <h2 class="section-title mb-4">Fields</h2>
+      <label class="field-label" for="sg-email">Work email</label>
+      <input id="sg-email" class="field" type="email" placeholder="you@company.com">
+      <label class="field-label mt-4" for="sg-reason">Reason sent to the person</label>
+      <textarea id="sg-reason" class="field" rows="3" placeholder="You wrote on behalf of someone else."></textarea>
+    </section>
+
+    <section class="card corner-brackets p-6">
+      <h2 class="section-title">Card with corner brackets</h2>
+      <p class="mt-2 text-sm text-muted">For a highlighted block, such as the certificate.</p>
+      <div class="halftone mt-6 h-24 rounded-lg text-brand/50" aria-hidden="true"></div>
+    </section>
+  </div>
+
+  <section class="card p-6">
+    <h2 class="section-title mb-4">Table</h2>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>Person</th><th>Received</th><th>Due date</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+          <tr><td>c***@example.com</td><td>Dec 3</td><td>in 12 days</td><td><span class="badge bg-brand-soft text-action">To approve</span></td><td class="text-right"><a href="#" class="btn-primary py-1.5">Review</a></td></tr>
+          <tr><td>l***@example.com</td><td>Nov 28</td><td>–</td><td><span class="badge bg-success-soft text-success">Deleted</span></td><td></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}

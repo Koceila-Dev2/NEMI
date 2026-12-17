@@ -42,6 +42,12 @@ Without `DATABASE_URL`, data goes to `app/db.sqlite3`. To use the Supabase datab
 
 To use the admin, create a user with `uv run python app/manage.py createsuperuser`.
 
+## Deploy
+
+The app runs on Railway from the `Dockerfile`, with `nemi-app` as its database:
+https://nemi-production-e1190edd.up.railway.app. Settings, variables and checks:
+[docs/deploy.md](docs/deploy.md).
+
 ## Internal API
 
 n8n talks to Django through `/api/internal/`, with a service token. Endpoints, idempotency
