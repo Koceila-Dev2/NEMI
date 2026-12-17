@@ -1,7 +1,5 @@
 """Internal API called by n8n. Contract: docs/contract.md, section 4.3."""
 
-import hashlib
-
 from django.conf import settings
 from django.shortcuts import get_object_or_404
 from rest_framework import status
@@ -12,24 +10,16 @@ from rest_framework.views import APIView
 from api import serializers
 from api.authentication import IsServiceClient, ServiceTokenAuthentication
 from api.idempotency import idempotent
+from connectors import supabase
 from dsr import services
 from dsr.models import DeletionRequest, Status
 from organizations.models import Organization
 from proofs import services as proof_services
 
-STUB_HEADER = "X-NEMI-Stub"
-CLIENT_DEMO_OBJECTS = ["customers", "orders", "newsletter_subscriptions"]
-
 
 class InternalAPIView(APIView):
     authentication_classes = [ServiceTokenAuthentication]
     permission_classes = [IsServiceClient]
-
-
-def _stub(data: dict, code: int = status.HTTP_200_OK) -> Response:
-    response = Response(data, status=code)
-    response[STUB_HEADER] = "true"
-    return response
 
 
 def _valid(serializer_class: type, request: Request) -> dict:
@@ -93,7 +83,7 @@ class DueSoonView(InternalAPIView):
         )
 
 
-# --- Stubs: contract-shaped answers, no state change. Replaced by T8 and T10. ---
+# --- Request lifecycle, connectors and proofs. ---
 
 
 class ClassificationView(InternalAPIView):
@@ -128,31 +118,33 @@ class TransitionView(InternalAPIView):
         return Response({"status": result.status})
 
 
-def _fake_results(*, delete: bool) -> list[dict]:
-    return [
-        {
-            "system": "supabase",
-            "object": name,
-            "found": 1,
-            "deleted": 1 if delete else 0,
-            "remaining": 0 if delete else 1,
-            "response_sha256": hashlib.sha256(f"stub:{name}".encode()).hexdigest(),
-            "error": None,
-        }
-        for name in CLIENT_DEMO_OBJECTS
-    ]
+def _lookup(request: Request) -> tuple[DeletionRequest, dict]:
+    data = _valid(serializers.ConnectorLookupSerializer, request)
+    return get_object_or_404(DeletionRequest, pk=data["request_id"]), data
 
 
-class SupabaseFindStubView(InternalAPIView):
+class SupabaseFindView(InternalAPIView):
     def post(self, request: Request) -> Response:
-        _valid(serializers.ConnectorLookupSerializer, request)
-        return _stub({"results": _fake_results(delete=False)})
+        _, data = _lookup(request)
+        return Response({"results": supabase.find(data["email"])})
 
 
-class SupabaseDeleteStubView(InternalAPIView):
+class SupabaseDeleteView(InternalAPIView):
     def post(self, request: Request) -> Response:
-        _valid(serializers.ConnectorLookupSerializer, request)
-        return _stub({"results": _fake_results(delete=True)})
+        deletion_request, data = _lookup(request)
+        if deletion_request.status != Status.APPROVED:
+            raise services.TransitionNotAllowed(
+                deletion_request.pk, deletion_request.status, Status.DELETED
+            )
+        if data["email"].strip().lower() != deletion_request.sender_email.strip().lower():
+            return Response(
+                {
+                    "detail": "The email is not the one of the request: nothing was deleted.",
+                    "status": deletion_request.status,
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+        return Response({"results": supabase.delete(data["email"])})
 
 
 class ProofsView(InternalAPIView):
@@ -173,7 +165,8 @@ class ProofsView(InternalAPIView):
         )
 
 
-class CloseStubView(InternalAPIView):
+class CloseView(InternalAPIView):
     def post(self, request: Request, request_id: int) -> Response:
         get_object_or_404(DeletionRequest, pk=request_id)
-        return _stub({"status": Status.CLOSED})
+        closed = proof_services.close_request(request_id)
+        return Response({"status": closed.status})

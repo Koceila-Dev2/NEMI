@@ -5,6 +5,7 @@ from django.db import models
 from connectors.models import System
 from dsr.models import DeletionRequest, RequestType
 from organizations.models import Organization
+from organizations.scoping import OrganizationQuerySet
 
 
 class DeletionProof(models.Model):
@@ -25,6 +26,8 @@ class DeletionProof(models.Model):
     remaining = models.PositiveIntegerField()
     response_sha256 = models.CharField(max_length=64)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = OrganizationQuerySet.as_manager()
 
     class Meta:
         ordering = ["created_at", "pk"]
@@ -49,8 +52,13 @@ class RegistryEntry(models.Model):
     organization = models.ForeignKey(
         Organization, on_delete=models.CASCADE, related_name="registry_entries"
     )
+    # SET_NULL: the registry line outlives the request when requests are purged.
     request = models.OneToOneField(
-        DeletionRequest, on_delete=models.PROTECT, related_name="registry_entry"
+        DeletionRequest,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="registry_entry",
     )
     email_sha256 = models.CharField(max_length=64)
     request_type = models.CharField(max_length=20, choices=RequestType.choices)
@@ -60,6 +68,8 @@ class RegistryEntry(models.Model):
     outcome = models.CharField(max_length=20, choices=Outcome.choices)
     days_to_close = models.PositiveIntegerField()
     certificate_sha256 = models.CharField(max_length=64, blank=True)
+
+    objects = OrganizationQuerySet.as_manager()
 
     class Meta:
         ordering = ["-closed_at"]

@@ -22,8 +22,8 @@ def dpo():
 @pytest.fixture
 def sent(monkeypatch) -> list[tuple]:
     calls: list[tuple] = []
-    monkeypatch.setattr(webhooks, "execute_deletion", lambda *a: calls.append(("execute", *a)))
-    monkeypatch.setattr(webhooks, "send_refusal", lambda *a: calls.append(("refusal", *a)))
+    monkeypatch.setattr(webhooks, "execute_deletion", lambda *a, **k: calls.append(("execute", *a)))
+    monkeypatch.setattr(webhooks, "send_refusal", lambda *a, **k: calls.append(("refusal", *a)))
     return calls
 
 
@@ -90,7 +90,7 @@ def test_no_webhook_when_the_decision_is_rolled_back(
 def test_failed_execution_webhook_moves_to_error(
     deletion_request, dpo, monkeypatch, django_capture_on_commit_callbacks
 ) -> None:
-    def unreachable(*args) -> None:
+    def unreachable(*args, **kwargs) -> None:
         raise webhooks.WebhookError("n8n down")
 
     monkeypatch.setattr(webhooks, "execute_deletion", unreachable)
@@ -149,7 +149,7 @@ def test_reject_requires_a_reason(deletion_request, dpo, sent, reason) -> None:
 def test_failed_refusal_webhook_keeps_the_rejection(
     deletion_request, dpo, monkeypatch, django_capture_on_commit_callbacks
 ) -> None:
-    def unreachable(*args) -> None:
+    def unreachable(*args, **kwargs) -> None:
         raise webhooks.WebhookError("n8n down")
 
     monkeypatch.setattr(webhooks, "send_refusal", unreachable)
@@ -219,7 +219,7 @@ def test_two_simultaneous_approvals_call_n8n_once(deletion_request, dpo, monkeyp
         pytest.skip("Row locks need Postgres: set TEST_DATABASE_URL.")
     calls: list[int] = []
 
-    def slow_record(request_id: int, attempt: int) -> None:
+    def slow_record(request_id: int, attempt: int, **kwargs) -> None:
         calls.append(request_id)
 
     monkeypatch.setattr(webhooks, "execute_deletion", slow_record)
@@ -243,3 +243,25 @@ def test_two_simultaneous_approvals_call_n8n_once(deletion_request, dpo, monkeyp
 
     assert calls == [deletion_request.pk]
     assert RequestEvent.objects.filter(request=deletion_request).count() == 1
+
+
+@pytest.mark.django_db(transaction=True)
+def test_webhooks_get_the_person_of_the_request(deletion_request, dpo, monkeypatch) -> None:
+    received: list[dict] = []
+    monkeypatch.setattr(webhooks, "execute_deletion", lambda *a, who=None: received.append(who))
+    monkeypatch.setattr(webhooks, "send_refusal", lambda *a, who=None: received.append(who))
+    DeletionRequest.objects.filter(pk=deletion_request.pk).update(
+        first_name="Jane", last_name="Doe"
+    )
+    _in(deletion_request, Status.PENDING_VALIDATION)
+    decisions.approve(deletion_request.pk, dpo)
+    _in(deletion_request, Status.PENDING_VALIDATION)
+    decisions.reject(deletion_request.pk, dpo, "Invoices must be kept.")
+
+    expected = {
+        "sender_email": "jane@example.com",
+        "first_name": "Jane",
+        "last_name": "Doe",
+        "thread_id": "thread-001",
+    }
+    assert received == [expected, expected]

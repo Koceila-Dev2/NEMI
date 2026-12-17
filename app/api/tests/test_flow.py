@@ -278,3 +278,22 @@ def test_transitions_endpoint_same_dpo_status_is_still_a_no_op(
 
     assert response.status_code == 200
     assert _events(deletion_request) == []
+
+
+def test_a_key_reused_on_another_request_is_not_replayed(
+    api: APIClient, deletion_request: DeletionRequest
+) -> None:
+    other = DeletionRequest.objects.create(
+        organization=deletion_request.organization,
+        channel=deletion_request.channel,
+        external_id="msg-002",
+        sender_email="john@example.com",
+        received_at=deletion_request.received_at,
+    )
+    key = {"HTTP_IDEMPOTENCY_KEY": "classify:same-key"}
+    _post(api, deletion_request, "classification/", CLASSIFICATION, **key)
+    response = _post(api, other, "classification/", CLASSIFICATION, **key)
+
+    assert "Idempotent-Replayed" not in response
+    other.refresh_from_db()
+    assert other.status != Status.RECEIVED

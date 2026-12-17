@@ -92,6 +92,8 @@ DATABASES = {"default": _default_db}
 # Client's fake CRM: Supabase project `client-demo`. Deliberately NOT in DATABASES, so Django
 # never migrates it. Only the Supabase connector opens it, with a least-privilege role.
 CLIENT_DEMO_DATABASE_URL = env.str("CLIENT_DEMO_DATABASE_URL", default="")
+# SSL mode of the client database when its URL does not set one.
+CLIENT_DEMO_DATABASE_SSLMODE = env.str("CLIENT_DEMO_DATABASE_SSLMODE", default="require")
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
@@ -127,6 +129,11 @@ REST_FRAMEWORK = {
 
 # Internal API (n8n -> Django) and webhooks (Django -> n8n). See docs/contract.md.
 N8N_SERVICE_TOKEN = env("N8N_SERVICE_TOKEN", default="")
+
+# Key of the HMAC-SHA256 that replaces the requester's email at closure. Keep it stable:
+# changing it changes every hash in the registry. Required when DEBUG is off (system check
+# proofs.E001, run by `migrate`); with DEBUG on, SECRET_KEY is used when it is empty.
+NEMI_HASH_KEY = env("NEMI_HASH_KEY", default="")
 DJANGO_TO_N8N_TOKEN = env("DJANGO_TO_N8N_TOKEN", default="")
 N8N_WEBHOOK_BASE_URL = env("N8N_WEBHOOK_BASE_URL", default="")
 # Lets n8n make DPO decisions (e.g. approve) through `transitions/`, to test its workflows
