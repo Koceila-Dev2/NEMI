@@ -10,13 +10,14 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect, JsonResponse
+from django.shortcuts import get_object_or_404
 from django.urls import reverse, reverse_lazy
 from django.views.generic import DetailView, TemplateView, View
 from django.views.generic.detail import SingleObjectMixin
 
 from connectors.models import Connector
 from dashboard.board import board_for, found_rows, register_for, requests_for
-from dashboard.forms import SignInForm
+from dashboard.forms import ConnectorSettingsForm, SignInForm
 from dsr import decisions
 from dsr.models import DeletionRequest, Status
 from dsr.routing import is_identity_result
@@ -38,11 +39,16 @@ MOVING_STATUSES = (
 )
 
 
+def manages(user: Any, organization_id: int) -> bool:
+    """A DPO or an admin of the organization: decides on its requests and sets its tools."""
+    return Membership.objects.filter(
+        user=user, organization_id=organization_id, role__in=DECIDING_ROLES
+    ).exists()
+
+
 def can_decide(user: Any, request: DeletionRequest) -> bool:
     """Only a DPO or an admin of the request's organization decides; a viewer only reads."""
-    return Membership.objects.filter(
-        user=user, organization_id=request.organization_id, role__in=DECIDING_ROLES
-    ).exists()
+    return manages(user, request.organization_id)
 
 
 class SignInView(auth_views.LoginView):
@@ -178,25 +184,74 @@ TOOL_ROLES = {
 COMING_SOON = ("HubSpot", "Brevo", "Shopify", "Google Sheets", "Mailchimp", "Stripe")
 
 
+# Tools NEMI searches and deletes in today. The others are shown as coming soon.
+SUPPORTED_SYSTEMS = ("gmail", "supabase", "airtable")
+
+
+def _settings_prefix(connector: Connector) -> str:
+    return f"tool-{connector.pk}"
+
+
 class ToolsView(HtmxLoginRequiredMixin, TemplateView):
-    """Connected tools of the user's organizations; the next ones are shown as coming soon."""
+    """Tools of the user's organizations (J9): a DPO or an admin turns each one on or off and
+    picks its mode; a viewer only reads. The next tools are shown as coming soon."""
 
     template_name = "dashboard/tools.html"
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        user = self.request.user
         connectors = list(
-            Connector.objects.for_user(self.request.user)
-            .filter(enabled=True)
-            .order_by("system", "organization")
+            Connector.objects.for_user(user)
+            .filter(system__in=SUPPORTED_SYSTEMS)
+            .select_related("organization")
+            .order_by("organization__name", "system")
+        )
+        managed = set(
+            Membership.objects.filter(user=user, role__in=DECIDING_ROLES).values_list(
+                "organization_id", flat=True
+            )
         )
         for connector in connectors:
             connector.role = TOOL_ROLES.get(connector.system, "")
-        connected = {connector.get_system_display() for connector in connectors}
+            if connector.organization_id in managed:
+                connector.form = ConnectorSettingsForm(
+                    instance=connector, prefix=_settings_prefix(connector)
+                )
+        shown = {connector.get_system_display() for connector in connectors}
         return {
             **super().get_context_data(**kwargs),
             "connectors": connectors,
-            "coming_soon": [name for name in COMING_SOON if name not in connected],
+            "several_organizations": len({c.organization_id for c in connectors}) > 1,
+            "coming_soon": [name for name in COMING_SOON if name not in shown],
         }
+
+
+class ToolSettingsView(HtmxLoginRequiredMixin, View):
+    """Save the settings of one tool (POST only), then go back to the tools page."""
+
+    http_method_names = ["post"]
+
+    def post(self, request: HttpRequest, pk: int) -> HttpResponse:
+        connector = get_object_or_404(
+            Connector.objects.for_user(request.user).filter(system__in=SUPPORTED_SYSTEMS), pk=pk
+        )
+        if not manages(request.user, connector.organization_id):
+            raise PermissionDenied("Only a DPO or an admin can change the tools.")
+        form = ConnectorSettingsForm(
+            request.POST, instance=connector, prefix=_settings_prefix(connector)
+        )
+        name = connector.get_system_display()
+        if not form.is_valid():
+            messages.error(request, f"{name}: these settings could not be saved.")
+        elif not form.has_changed():
+            messages.info(request, f"{name}: nothing changed.")
+        else:
+            form.save()
+            state = "active" if connector.enabled else "paused"
+            messages.success(
+                request, f"{name} saved: {state}, {connector.get_mode_display().lower()} mode."
+            )
+        return HttpResponseRedirect(f"{reverse('dashboard:tools')}#tool-{connector.system}")
 
 
 def _certified_request(token: str) -> DeletionRequest:
