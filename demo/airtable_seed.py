@@ -38,6 +38,7 @@ ENV_FILE = DEMO_DIR.parent / ".env"
 API_URL = "https://api.airtable.com/v0"
 BATCH_SIZE = 10  # Airtable creates or deletes at most 10 records per request.
 REQUEST_INTERVAL = 0.25  # Stays under 5 requests per second per base.
+RATE_LIMIT_WAIT = 30  # Airtable blocks a client for 30 seconds after an HTTP 429.
 
 # client-demo column -> (Airtable field name, accepted Airtable field types).
 FIELDS: dict[str, tuple[str, tuple[str, ...]]] = {
@@ -102,7 +103,13 @@ def load_env_file(path: Path = ENV_FILE) -> None:
             continue
         key, value = line.split("=", 1)
         key = key.removeprefix("export ").strip()
-        os.environ.setdefault(key, value.strip().strip("'\""))
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
+            value = value[1:-1]
+        else:
+            # An unquoted value ends where an inline comment starts.
+            value = re.split(r"\s+#", value, maxsplit=1)[0]
+        os.environ.setdefault(key, value)
 
 
 def to_fields(customer: Customer) -> dict[str, str]:
@@ -130,18 +137,28 @@ class AirtableTable:
                 "Content-Type": "application/json",
             },
         )
-        self.calls += 1
-        try:
-            with urllib.request.urlopen(request, timeout=30) as response:
-                return json.load(response)
-        except urllib.error.HTTPError as exc:
-            detail = exc.read().decode("utf-8", "replace")[:300]
-            path = urllib.parse.urlsplit(url).path
-            raise AirtableError(f"{method} {path} returned HTTP {exc.code}: {detail}") from None
-        except urllib.error.URLError as exc:
-            raise AirtableError(f"Cannot reach Airtable: {exc.reason}") from None
-        finally:
-            time.sleep(REQUEST_INTERVAL)
+        for attempt in (1, 2):
+            self.calls += 1
+            try:
+                with urllib.request.urlopen(request, timeout=30) as response:
+                    return json.load(response)
+            except urllib.error.HTTPError as exc:
+                if exc.code == 429 and attempt == 1:
+                    # n8n shares the base's quota: wait out the lockout, then retry once.
+                    print(
+                        f"Airtable rate limit reached, retrying in {RATE_LIMIT_WAIT} s.",
+                        file=sys.stderr,
+                    )
+                    time.sleep(RATE_LIMIT_WAIT)
+                    continue
+                detail = exc.read().decode("utf-8", "replace")[:300]
+                path = urllib.parse.urlsplit(url).path
+                raise AirtableError(f"{method} {path} returned HTTP {exc.code}: {detail}") from None
+            except urllib.error.URLError as exc:
+                raise AirtableError(f"Cannot reach Airtable: {exc.reason}") from None
+            finally:
+                time.sleep(REQUEST_INTERVAL)
+        raise AssertionError("unreachable: the second attempt returns or raises")
 
     @property
     def _records_url(self) -> str:
