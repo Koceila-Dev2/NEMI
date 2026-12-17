@@ -114,6 +114,10 @@ REST_FRAMEWORK = {
 
 # Internal API (n8n -> Django) and webhooks (Django -> n8n). See docs/contract.md.
 N8N_SERVICE_TOKEN = env("N8N_SERVICE_TOKEN", default="")
+
+# Key of the HMAC-SHA256 that replaces the requester's email at closure. Keep it stable:
+# changing it changes every hash in the registry. Falls back to SECRET_KEY when empty.
+NEMI_HASH_KEY = env("NEMI_HASH_KEY", default="")
 DJANGO_TO_N8N_TOKEN = env("DJANGO_TO_N8N_TOKEN", default="")
 N8N_WEBHOOK_BASE_URL = env("N8N_WEBHOOK_BASE_URL", default="")
 # Lets n8n make DPO decisions (e.g. approve) through `transitions/`, to test its workflows
