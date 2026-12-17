@@ -13,7 +13,7 @@ pytestmark = pytest.mark.django_db
 @pytest.fixture
 def sent(monkeypatch) -> list[tuple]:
     calls: list[tuple] = []
-    monkeypatch.setattr(webhooks, "execute_deletion", lambda *a: calls.append(a))
+    monkeypatch.setattr(webhooks, "execute_deletion", lambda *a, **k: calls.append(a))
     return calls
 
 
