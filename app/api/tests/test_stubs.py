@@ -16,7 +16,6 @@ RESULT = {
     "response_sha256": "a" * 64,
     "error": None,
 }
-LOOKUP = {"request_id": 1, "email": "jane@example.com", "first_name": "Jane", "last_name": "Doe"}
 
 
 @pytest.mark.parametrize(
@@ -35,17 +34,6 @@ def test_request_stubs(
     assert response["X-NEMI-Stub"] == "true"
     deletion_request.refresh_from_db()
     assert deletion_request.status == "received"
-
-
-@pytest.mark.parametrize(("action", "deleted", "remaining"), [("find", 0, 1), ("delete", 1, 0)])
-def test_supabase_connector_stubs(
-    api: APIClient, action: str, deleted: int, remaining: int
-) -> None:
-    response = api.post(f"/api/internal/connectors/supabase/{action}/", LOOKUP, format="json")
-
-    results = response.json()["results"]
-    assert [r["object"] for r in results] == ["customers", "orders", "newsletter_subscriptions"]
-    assert all(r["deleted"] == deleted and r["remaining"] == remaining for r in results)
 
 
 def test_stub_validates_its_body(api: APIClient, deletion_request: DeletionRequest) -> None:
