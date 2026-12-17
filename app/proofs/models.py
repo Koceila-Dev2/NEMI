@@ -49,8 +49,13 @@ class RegistryEntry(models.Model):
     organization = models.ForeignKey(
         Organization, on_delete=models.CASCADE, related_name="registry_entries"
     )
+    # SET_NULL: the registry line outlives the request when requests are purged.
     request = models.OneToOneField(
-        DeletionRequest, on_delete=models.PROTECT, related_name="registry_entry"
+        DeletionRequest,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="registry_entry",
     )
     email_sha256 = models.CharField(max_length=64)
     request_type = models.CharField(max_length=20, choices=RequestType.choices)
