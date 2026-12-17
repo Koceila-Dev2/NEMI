@@ -16,7 +16,7 @@ from dsr.models import (
     Status,
 )
 from dsr.routing import route_after_lookup
-from dsr.transitions import is_allowed
+from dsr.transitions import is_allowed, is_dpo_decision
 from organizations.models import Organization
 
 ORANGE_ALERT_DAY = 20
@@ -70,6 +70,21 @@ class TransitionNotAllowed(Exception):
         self.to_status = to_status
         super().__init__(f"Request #{request_id}: {from_status} -> {to_status} is not allowed.")
 
+    @property
+    def detail(self) -> str:
+        return f"Transition from {self.from_status} to {self.to_status} is not allowed."
+
+
+class DpoDecisionRequired(TransitionNotAllowed):
+    """The move is a DPO decision: it goes through dsr.decisions, not the internal API."""
+
+    @property
+    def detail(self) -> str:
+        return (
+            f"Transition from {self.from_status} to {self.to_status} is a DPO decision: "
+            "it is made from the DPO dashboard."
+        )
+
 
 @transaction.atomic
 def transition(
@@ -102,6 +117,27 @@ def transition(
         note=note,
     )
     return locked
+
+
+@transaction.atomic
+def api_transition(
+    request: DeletionRequest | int,
+    to_status: str,
+    actor: str,
+    note: str = "",
+    *,
+    allow_dpo_decisions: bool = False,
+) -> DeletionRequest:
+    """`transition()` for the internal API: n8n cannot make a DPO decision.
+
+    Raises `DpoDecisionRequired` for a move of `DPO_TRANSITIONS`, unless
+    `allow_dpo_decisions` is set (local development and n8n tests only).
+    """
+    request_id = request if isinstance(request, int) else request.pk
+    locked = DeletionRequest.objects.select_for_update().get(pk=request_id)
+    if not allow_dpo_decisions and is_dpo_decision(locked.status, to_status):
+        raise DpoDecisionRequired(request_id, locked.status, to_status)
+    return transition(locked, to_status, actor, note)
 
 
 @transaction.atomic

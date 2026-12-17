@@ -2,6 +2,7 @@
 
 import hashlib
 
+from django.conf import settings
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.request import Request
@@ -117,7 +118,13 @@ class TransitionView(InternalAPIView):
     def post(self, request: Request, request_id: int) -> Response:
         get_object_or_404(DeletionRequest, pk=request_id)
         data = _valid(serializers.TransitionSerializer, request)
-        result = services.transition(request_id, data["to_status"], data["actor"], data["note"])
+        result = services.api_transition(
+            request_id,
+            data["to_status"],
+            data["actor"],
+            data["note"],
+            allow_dpo_decisions=settings.INTERNAL_API_ALLOW_DPO_TRANSITIONS,
+        )
         return Response({"status": result.status})
 
 

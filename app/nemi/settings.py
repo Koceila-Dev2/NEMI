@@ -114,6 +114,9 @@ REST_FRAMEWORK = {
 N8N_SERVICE_TOKEN = env("N8N_SERVICE_TOKEN", default="")
 DJANGO_TO_N8N_TOKEN = env("DJANGO_TO_N8N_TOKEN", default="")
 N8N_WEBHOOK_BASE_URL = env("N8N_WEBHOOK_BASE_URL", default="")
+# Lets n8n make DPO decisions (e.g. approve) through `transitions/`, to test its workflows
+# without the dashboard. Keep it off in production and during the demo.
+INTERNAL_API_ALLOW_DPO_TRANSITIONS = env.bool("INTERNAL_API_ALLOW_DPO_TRANSITIONS", default=False)
 
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
