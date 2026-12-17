@@ -1,0 +1,300 @@
+{
+  "name": "NEMI V2 - 04 - Deadline watch",
+  "active": false,
+  "nodes": [
+    {
+      "name": "Check every morning",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        48
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Configure Django and tenant",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        144
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const api='https://django.example.com/api/internal/';\nconst organization_slug='demo-shop';\nconst dpo_email='', backup_email='';\nif (![dpo_email,backup_email].every(s=>/^[^\\s,@]+@[^\\s,@]+\\.[^\\s,@]+$/.test(s))) throw new Error('Configure both officer addresses before reserving alerts');\nreturn {json:{...$json,api,organization_slug,dpo_email,backup_email}};"
+      }
+    },
+    {
+      "name": "Check now",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        240
+      ],
+      "parameters": {}
+    },
+    {
+      "name": "Load due requests",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        448,
+        144
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ ($(\"Configure Django and tenant\").item.json.api + 'requests/due-soon/?days=20') }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "options": {
+          "timeout": 30000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "name": "Stop and flag integration failure",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        1568,
+        144
+      ],
+      "parameters": {
+        "errorType": "errorMessage",
+        "errorMessage": "NEMI integration failed. Reconcile this request before retrying."
+      }
+    },
+    {
+      "name": "Reserve alert and get officers",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        896,
+        80
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($(\"Configure Django and tenant\").item.json.api + 'requests/'+$json.id+'/mails/') }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "={{ 'alert:'+$json.id+':'+$json.level }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({mail_type:\"dpo_alert_\"+$json.level}) }}",
+        "options": {
+          "timeout": 30000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "name": "Notify DPO and backup",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1344,
+        0
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $(\"Configure Django and tenant\").first().json.dpo_email + ',' + $(\"Configure Django and tenant\").first().json.backup_email }}",
+        "subject": "={{ 'Privacy deadline '+ $(\"Select alert level\").item.json.level }}",
+        "emailType": "text",
+        "message": "={{ 'Review request '+ $(\"Select alert level\").item.json.id+' in your NEMI dashboard.' }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "name": "Select alert level",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        80
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return $input.all().flatMap((item,i)=>{const r=item.json;if(!/^[a-zA-Z0-9_-]+$/.test(String(r.request_id||''))||!['orange','red'].includes(r.level)||r.organization_slug!==$('Configure Django and tenant').first().json.organization_slug)throw Error('Unexpected deadline data');return [{json:{id:r.request_id,level:r.level==='red'?'d27':'d20'},pairedItem:{item:i}}]});"
+      }
+    },
+    {
+      "name": "Notify once?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.send === true }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Check every morning": {
+      "main": [
+        [
+          {
+            "node": "Configure Django and tenant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configure Django and tenant": {
+      "main": [
+        [
+          {
+            "node": "Load due requests",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check now": {
+      "main": [
+        [
+          {
+            "node": "Configure Django and tenant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load due requests": {
+      "main": [
+        [
+          {
+            "node": "Select alert level",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop and flag integration failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reserve alert and get officers": {
+      "main": [
+        [
+          {
+            "node": "Notify once?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop and flag integration failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify DPO and backup": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Stop and flag integration failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select alert level": {
+      "main": [
+        [
+          {
+            "node": "Reserve alert and get officers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify once?": {
+      "main": [
+        [
+          {
+            "node": "Notify DPO and backup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Europe/Paris",
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
+  }
+}
