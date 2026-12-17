@@ -51,9 +51,11 @@ The second system NEMI erases people from: the shop's contact list, in the `NEMI
 Put the variables in `.env` at the repository root. That file is never committed.
 
 ```bash
-AIRTABLE_TOKEN=pat...    # data.records:read, data.records:write, schema.bases:read, demo base only
+# Scopes: data.records:read, data.records:write, schema.bases:read, on the demo base only
+AIRTABLE_TOKEN=pat...
 AIRTABLE_BASE_ID=app...
-AIRTABLE_TABLE_ID=tbl... # the Contacts table
+# The Contacts table
+AIRTABLE_TABLE_ID=tbl...
 ```
 
 Then:

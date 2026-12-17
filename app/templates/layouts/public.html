@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% comment %}
+Pages without the sidebar: sign-in, certificate, certificate check. Blocks: content, width.
+{% endcomment %}
+{% block body_class %}bg-gradient-to-br from-[#E2EAFC] via-canvas to-white{% endblock %}
+{% block body %}
+<div class="relative flex min-h-screen flex-col overflow-hidden">
+  <div class="halftone pointer-events-none absolute -bottom-16 -right-16 h-80 w-80 text-brand/40" aria-hidden="true"></div>
+  <header class="app-sidebar px-6 py-5">
+    <a href="/" class="inline-block rounded-lg no-underline hover:no-underline" aria-label="NEMI">
+      {% include "components/logo.html" with size=28 wordmark=True %}
+    </a>
+  </header>
+  <main id="main" tabindex="-1" class="app-main relative flex flex-1 items-center justify-center px-4 py-10 outline-none">
+    <div class="w-full {% block width %}max-w-sm{% endblock %}">
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+  <footer class="relative flex justify-center px-6 pb-6">
+    {% include "components/trust_badge.html" %}
+  </footer>
+</div>
+{% include "components/messages.html" %}
+{% endblock %}

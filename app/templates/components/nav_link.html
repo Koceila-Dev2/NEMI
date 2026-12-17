@@ -1,0 +1,12 @@
+{% if href %}
+<a href="{{ href }}" class="nav-link"{% if active %} aria-current="page"{% endif %}>
+  {% if active %}<span class="nav-pill" aria-hidden="true"></span>{% endif %}
+  {% include "components/icon.html" with name=icon %}
+  <span class="whitespace-nowrap">{{ label }}</span>
+</a>
+{% else %}
+<span class="nav-link" aria-disabled="true" title="Coming soon">
+  {% include "components/icon.html" with name=icon %}
+  <span class="whitespace-nowrap">{{ label }}</span>
+</span>
+{% endif %}

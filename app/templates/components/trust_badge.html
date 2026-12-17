@@ -1,0 +1,8 @@
+{% comment %}
+The three promises of the product, shown on every page.
+Usage: {% include "components/trust_badge.html" with dark=True %}
+{% endcomment %}
+<span class="inline-flex items-start gap-1.5 px-3 py-1.5 text-xs font-medium {% if dark %}rounded-lg bg-white/5 text-white/70 ring-1 ring-inset ring-white/10{% else %}rounded-full bg-white/80 text-muted ring-1 ring-inset ring-line{% endif %}">
+  {% include "components/icon.html" with name="shield" class="mt-px h-3.5 w-3.5 text-brand" %}
+  <span><span class="whitespace-nowrap">Open-weight AI ·</span> <span class="whitespace-nowrap">EU-hosted ·</span> <span class="whitespace-nowrap">zero training</span></span>
+</span>

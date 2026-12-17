@@ -1,0 +1,15 @@
+{% comment %}
+The fading N (logo concept A): the N ends in pixels that disappear, as data does.
+Usage: {% include "components/logo.html" with size=28 wordmark=True dark=True %}
+{% endcomment %}
+<span class="inline-flex items-center gap-2.5">
+  <svg width="{{ size|default:28 }}" height="{{ size|default:28 }}" viewBox="0 0 120 120" role="img" aria-label="NEMI" class="shrink-0">
+    <rect width="120" height="120" rx="26" fill="#573EEC"/>
+    <rect x="27" y="27" width="17" height="65" rx="2.5" fill="#fff"/>
+    <path d="M27 27h18l47 51.5V92H76.5L27 38.5z" fill="#fff"/>
+    <rect x="75.5" y="55" width="17" height="17" rx="3" fill="#fff" fill-opacity=".72"/>
+    <rect x="78" y="39" width="12.5" height="12.5" rx="2.5" fill="#fff" fill-opacity=".48"/>
+    <rect x="80.5" y="27" width="8" height="8" rx="2" fill="#fff" fill-opacity=".3"/>
+  </svg>
+  {% if wordmark %}<span class="text-lg font-extrabold tracking-tight {% if dark %}text-white{% else %}text-ink{% endif %}">NEMI</span>{% endif %}
+</span>
