@@ -47,8 +47,8 @@ their request or response format.
 | `POST requests/{id}/classification/` | real |
 | `POST requests/{id}/occurrences/` | real (routing rules below) |
 | `POST requests/{id}/transitions/` | real |
-| `POST connectors/supabase/find/` | stub (1 row in each of the 3 tables) |
-| `POST connectors/supabase/delete/` | stub (deletes 1 row in each of the 3 tables) |
+| `POST connectors/supabase/find/` | real (client-demo, `crm` schema) |
+| `POST connectors/supabase/delete/` | real, only on an `approved` request |
 | `POST requests/{id}/proofs/` | real |
 | `POST requests/{id}/close/` | stub (always `closed`) |
 
@@ -182,7 +182,23 @@ curl -s -X POST $BASE/connectors/supabase/find/ \
 ```
 
 Same body for `connectors/supabase/delete/`. Response: `{"results": [ConnectorResult, ...]}`,
-one line per table (`customers`, `orders`, `newsletter_subscriptions`).
+one line per table (`customers`, `orders`, `newsletter_subscriptions`), always in that order.
+The search is on the email, case ignored; `first_name` and `last_name` are accepted but not used
+(one person can have two records with the same name).
+
+- **find**: `deleted = 0`, `remaining = found`. Reads only.
+- **delete**: deletes subscriptions, then orders, then customers, in one transaction, then
+  counts again for `remaining`. Several customer records for the email (the duplicate case):
+  nothing is deleted, and the `customers` line has an `error`. A replay finds nothing left:
+  every count is 0, without error.
+- `response_sha256` is the SHA-256 of the row ids found or deleted, never of personal data.
+
+| Case | Answer |
+| --- | --- |
+| Unknown `request_id` | `404` |
+| `delete/` on a request that is not `approved` | `409` `{"detail": ..., "status": "<current>"}` |
+| `delete/` with another email than the request's | `409`, nothing deleted |
+| Client database not configured or unreachable | `503` (n8n's error output) |
 
 ### Proofs
 
