@@ -29,3 +29,7 @@ These are inactive n8n drafts for review. Import JSON files individually. They c
 Use synthetic mail only. Check cases 06, 07 and 08 for erasure, 17 and 18 for off-topic mail and 19 for access review against [expected.csv](../tests/mails/expected.csv). Confirm no duplicate receipt on replay. Reject invalid callback tokens and stale decisions. Simulate a connector failure and check that no success email is sent. Review evidence before testing a disposable record.
 
 The fixtures and JSON structure were checked locally. Live Groq classification and Django callbacks have not been validated end to end.
+
+## Airtable deletion limits
+
+A zero match count confirms removal from the active Contacts table only. Airtable retains deleted records in [in-base trash for seven days](https://support.airtable.com/articles/3982973603-creating-and-managing-data-retention-policies-in-airtable). Do not promise immediate irreversible erasure. Django result lines use system `airtable` and object `contacts`.
