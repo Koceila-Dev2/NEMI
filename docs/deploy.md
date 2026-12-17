@@ -2,6 +2,8 @@
 
 The web app runs on [Railway](https://railway.com) from the `Dockerfile` at the repository root. Its database is the Supabase project `nemi-app`; Railway hosts no database.
 
+Live at https://nemi-production-e1190edd.up.railway.app (project `surprising-enthusiasm`, service `NEMI`, environment `production`).
+
 ## What the image does
 
 - Installs the locked dependencies with uv (no dev tools) and collects the static files at build time. WhiteNoise serves them compressed, with names that change with their content, so browsers cache them for a year.
@@ -19,7 +21,7 @@ docker run --rm -p 8000:8000 -e SECRET_KEY=local -e DATABASE_URL=sqlite:////tmp/
 
 | Setting | Value |
 | --- | --- |
-| Source | GitHub repository `Koceila-Dev2/NEMI`. The Railway GitHub app must be installed on the repository by its owner |
+| Source | GitHub repository `Koceila-Dev2/NEMI`, once its owner has installed the Railway GitHub app on it. Until then, the command line (below) |
 | Branch | `integration` until the code freeze, then `main` |
 | Builder | Dockerfile (found automatically) |
 | Region | EU West (Amsterdam): the app and its data stay in the EU, next to `nemi-app` (eu-west-1) |
@@ -27,6 +29,20 @@ docker run --rm -p 8000:8000 -e SECRET_KEY=local -e DATABASE_URL=sqlite:////tmp/
 | Replicas | 1 |
 | Serverless (sleep when idle) | Off, so the first request of the demo does not wait for a cold start |
 | Public networking | Generate a `*.up.railway.app` domain |
+
+## Deploy from the command line
+
+Until Railway can read the repository, deploy with the [Railway CLI](https://docs.railway.com/cli). Deploy an export of a commit rather than your working copy, so that local files such as `.env` never leave your machine:
+
+```bash
+railway login
+rm -rf /tmp/nemi-deploy && mkdir /tmp/nemi-deploy
+git archive frontend | tar -x -C /tmp/nemi-deploy
+cd /tmp/nemi-deploy
+railway up -p <project-id> -e production -s NEMI --ci
+```
+
+`--ci` streams the build logs and returns once the healthcheck has passed. Run it from inside the folder: `railway up .` fails with `prefix not found`.
 
 ## Variables
 
