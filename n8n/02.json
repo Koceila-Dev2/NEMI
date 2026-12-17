@@ -183,7 +183,7 @@
       ],
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "const info=$('Inspect database deletion').item.json;\nconst id=$('Require unique CRM target').item.json.id;\nconst a=$json.records;\nif(!Array.isArray(a))throw Error('Missing CRM recheck');\nconst removed=info.mayDelete&&$('Remove CRM record').item.json.deleted===true&&$('Remove CRM record').item.json.id===id;\nconst hash=require('crypto').createHash('sha256').update(JSON.stringify(id?[id]:[])).digest('hex');\nconst results=[...info.results,{system:'airtable',object:'contact',found:id?1:0,deleted:removed?1:0,remaining:a.length,response_sha256:hash,error:(id&&!removed)||a.length?'CRM check failed':null}];\nconst verified=results.every(x=>x.error===null&&x.remaining===0&&x.found===x.deleted&&/^[a-f0-9]{64}$/.test(x.response_sha256));\nreturn {json:{verified,results}};"
+        "jsCode": "const info=$('Inspect database deletion').item.json;\nconst id=$('Require unique CRM target').item.json.id;\nconst a=$json.records;\nif(!Array.isArray(a))throw Error('Missing CRM recheck');\nconst removed=info.mayDelete&&$('Remove CRM record').item.json.deleted===true&&$('Remove CRM record').item.json.id===id;\nconst hash=require('crypto').createHash('sha256').update(JSON.stringify(id?[id]:[])).digest('hex');\nconst results=[...info.results,{system:'airtable',object:'contacts',found:id?1:0,deleted:removed?1:0,remaining:a.length,response_sha256:hash,error:(id&&!removed)||a.length?'CRM check failed':null}];\nconst verified=results.every(x=>x.error===null&&x.remaining===0&&x.found===x.deleted&&/^[a-f0-9]{64}$/.test(x.response_sha256));\nreturn {json:{verified,results}};"
       }
     },
     {
