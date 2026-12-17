@@ -1,8 +1,10 @@
 """Showcase data of the demo organization (seed_demo)."""
 
 from collections import Counter
+from pathlib import Path
 
 import pytest
+from django.conf import settings
 from django.core.management import call_command
 from django.core.management.base import CommandError
 
@@ -167,3 +169,15 @@ def test_reset_asks_before_deleting(webhooks, monkeypatch) -> None:
         call_command("reset_demo")
 
     assert DeletionRequest.objects.count() == 10
+
+
+def test_showcase_people_exist_nowhere_else() -> None:
+    """A showcase decision must never touch a real record, nor mix with the test emails."""
+    repo = Path(settings.REPO_ROOT)
+    seed = (repo / "demo" / "client_demo" / "seed.sql").read_text(encoding="utf-8").lower()
+    tests = (repo / "tests" / "mails" / "expected.csv").read_text(encoding="utf-8").lower()
+    for showcase in demo.SHOWCASES:
+        for text in (showcase.sender, f"{showcase.first_name} {showcase.last_name}".lower()):
+            assert text.lower() not in seed, text
+            assert text.lower() not in tests, text
+        assert showcase.sender.endswith("@example.net")

@@ -48,7 +48,7 @@ def test_register_lists_answered_requests_with_counters(dpo_client, demo_shop) -
     assert "≈ 2.4 h saved" in html and "Estimate" in html
     assert html.count(">View<") == 3  # three deletions, one refusal without certificate
     assert "No deletion" in html
-    assert "@example.com" not in html
+    assert "@example." not in html
 
 
 def test_register_shows_only_the_users_organizations(dpo_client, other_entry) -> None:
