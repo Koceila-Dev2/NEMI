@@ -9,7 +9,7 @@ from rest_framework.views import exception_handler
 
 from connectors.supabase import ConnectorUnavailable
 from dsr.services import TransitionNotAllowed
-from proofs.services import AttemptMismatch
+from proofs.services import AttemptMismatch, MailNotLogged
 
 logger = logging.getLogger(__name__)
 
@@ -24,6 +24,11 @@ def handler(exc: Exception, context: dict[str, Any]) -> Response | None:
     if isinstance(exc, AttemptMismatch):
         return Response(
             {"detail": str(exc), "attempt": exc.expected},
+            status=status.HTTP_409_CONFLICT,
+        )
+    if isinstance(exc, MailNotLogged):
+        return Response(
+            {"detail": str(exc), "status": exc.status, "missing_mail": exc.mail_type},
             status=status.HTTP_409_CONFLICT,
         )
     if isinstance(exc, ConnectorUnavailable):
