@@ -72,6 +72,18 @@ The script reads the contacts from `client_demo/seed.sql`, so both systems alway
 - **API quota.** A reset costs about 7 API calls. The free plan allows 1,000 calls a month per workspace, shared with n8n.
 - **Trash.** A deleted record stays restorable for 7 days in the base trash.
 
+## Showcase requests in NEMI
+
+To give the DPO pages something to show before n8n sends real requests:
+
+```bash
+uv run python app/manage.py seed_demo --dpo you@example.com
+```
+
+It creates the `demo-shop` organization, its connected tools and ten requests from the personas below, in every state (to approve, in review, waiting for information, erased, rejected), spread over six weeks. They go through the real services, so each has its events, proofs, certificate and registry entry, but no webhook is sent and nothing is deleted in `client-demo` or Airtable. `--dpo` gives that account DPO access; a new account has no password until `python app/manage.py changepassword you@example.com`.
+
+Replaying the command keeps what exists. `seed_demo --clear` deletes only these showcase requests (their `external_id` starts with `showcase-`), never a request that came through n8n.
+
 ## Personas
 
 The 20 records match the 20 test emails (`tests/mails/`). "Found" is what a search by email returns in `customers` / `orders` / `newsletter_subscriptions`.
