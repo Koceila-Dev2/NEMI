@@ -1,10 +1,7 @@
 """Base layout of the DPO pages (J7)."""
 
-import pytest
 from django.template import Context, Template
 from django.test import RequestFactory
-
-pytestmark = pytest.mark.urls("dashboard.tests.urls")
 
 
 def test_dashboard_uses_the_app_layout(client) -> None:
