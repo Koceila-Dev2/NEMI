@@ -115,3 +115,9 @@ htmx is configured in `base.html`. `historyCacheSize` is 0: htmx does not copy v
 Fonts and scripts are served by NEMI itself: no request to Google Fonts or a CDN, so a visitor's IP address never reaches a third party.
 
 Inter is distributed under the SIL Open Font License 1.1 (`app/static/fonts/LICENSE-Inter.txt`). htmx 2.0.11 (`app/static/js/vendor/htmx.min.js`, from the `htmx.org` npm package) is distributed under the Zero-Clause BSD license.
+
+## Known limits
+
+- **Sign-in is not throttled.** Repeated wrong passwords are not slowed down or locked out. Fine for the demo; add a limit (per account and per IP) before real use.
+- **The tools settings are not read by the flows yet.** Pausing a tool or switching it to simulated mode on `/tools/` is saved and shown, but n8n does not ask for it: searches and deletions go on in every connected tool.
+
