@@ -9,7 +9,7 @@ from django.db import connection, transaction
 
 from dsr.models import Actor, DeletionRequest, RequestEvent, Status
 from dsr.services import TransitionNotAllowed, transition
-from dsr.transitions import ALLOWED_TRANSITIONS, is_allowed
+from dsr.transitions import ALLOWED_TRANSITIONS, DPO_TRANSITIONS, is_allowed
 
 pytestmark = pytest.mark.django_db
 
@@ -47,6 +47,10 @@ def test_table_matches_the_contract() -> None:
 
     assert table == CONTRACT
     assert set(ALLOWED_TRANSITIONS) == set(Status.values)
+
+
+def test_every_dpo_decision_is_an_allowed_transition() -> None:
+    assert all(is_allowed(from_status, to_status) for from_status, to_status in DPO_TRANSITIONS)
 
 
 @pytest.mark.parametrize(("from_status", "to_status"), sorted(CONTRACT))

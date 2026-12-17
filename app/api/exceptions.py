@@ -14,10 +14,7 @@ def handler(exc: Exception, context: dict[str, Any]) -> Response | None:
     """DRF exception handler: a forbidden transition is a 409 with the current status."""
     if isinstance(exc, TransitionNotAllowed):
         return Response(
-            {
-                "detail": f"Transition from {exc.from_status} to {exc.to_status} is not allowed.",
-                "status": exc.from_status,
-            },
+            {"detail": exc.detail, "status": exc.from_status},
             status=status.HTTP_409_CONFLICT,
         )
     if isinstance(exc, AttemptMismatch):

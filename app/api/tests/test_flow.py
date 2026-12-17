@@ -201,3 +201,80 @@ def test_unknown_request_gives_404(api: APIClient, path: str) -> None:
     response = api.post(f"/api/internal/requests/999/{path}", {}, format="json")
 
     assert response.status_code == 404
+
+
+DPO_DECISIONS = [
+    ("needs_review", "pending_validation"),
+    ("needs_review", "rejected"),
+    ("needs_review", "not_applicable"),
+    ("pending_validation", "approved"),
+    ("pending_validation", "rejected"),
+    ("error", "approved"),
+]
+
+
+def _in(request: DeletionRequest, status: str) -> DeletionRequest:
+    DeletionRequest.objects.filter(pk=request.pk).update(status=status)
+    return request
+
+
+@pytest.mark.parametrize(("from_status", "to_status"), DPO_DECISIONS)
+def test_transitions_endpoint_refuses_dpo_decisions(
+    api: APIClient, deletion_request: DeletionRequest, settings, from_status, to_status
+) -> None:
+    settings.INTERNAL_API_ALLOW_DPO_TRANSITIONS = False
+    _in(deletion_request, from_status)
+    body = {"to_status": to_status, "actor": "dpo", "note": ""}
+
+    response = _post(api, deletion_request, "transitions/", body)
+
+    assert response.status_code == 409
+    assert response.json() == {
+        "detail": (
+            f"Transition from {from_status} to {to_status} is a DPO decision: "
+            "it is made from the DPO dashboard."
+        ),
+        "status": from_status,
+    }
+    deletion_request.refresh_from_db()
+    assert deletion_request.status == from_status
+    assert _events(deletion_request) == []
+
+
+@pytest.mark.parametrize(("from_status", "to_status"), DPO_DECISIONS)
+def test_transitions_endpoint_allows_dpo_decisions_when_enabled(
+    api: APIClient, deletion_request: DeletionRequest, settings, from_status, to_status
+) -> None:
+    settings.INTERNAL_API_ALLOW_DPO_TRANSITIONS = True
+    _in(deletion_request, from_status)
+    body = {"to_status": to_status, "actor": "dpo", "note": "n8n test"}
+
+    response = _post(api, deletion_request, "transitions/", body)
+
+    assert response.json() == {"status": to_status}
+
+
+def test_transitions_endpoint_keeps_agent_moves_when_dpo_decisions_are_off(
+    api: APIClient, deletion_request: DeletionRequest, settings
+) -> None:
+    settings.INTERNAL_API_ALLOW_DPO_TRANSITIONS = False
+    _in(deletion_request, Status.NEEDS_INFO)
+    body = {"to_status": "needs_review", "actor": "agent", "note": "No answer after 25 days."}
+
+    response = _post(api, deletion_request, "transitions/", body)
+
+    assert response.json() == {"status": "needs_review"}
+    assert _events(deletion_request) == [("needs_info", "needs_review")]
+
+
+def test_transitions_endpoint_same_dpo_status_is_still_a_no_op(
+    api: APIClient, deletion_request: DeletionRequest, settings
+) -> None:
+    settings.INTERNAL_API_ALLOW_DPO_TRANSITIONS = False
+    _in(deletion_request, Status.APPROVED)
+    body = {"to_status": "approved", "actor": "dpo", "note": ""}
+
+    response = _post(api, deletion_request, "transitions/", body)
+
+    assert response.status_code == 200
+    assert _events(deletion_request) == []
