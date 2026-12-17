@@ -240,7 +240,8 @@ Closing, in one transaction:
 
 1. writes the registry entry: email HMAC, request type, systems with a proof, received and
    closed dates, outcome (`deleted` or `rejected`), days to close, certificate hash;
-2. anonymizes the request: `sender_email` becomes its HMAC-SHA256 (key `NEMI_HASH_KEY`),
+2. anonymizes the request: `sender_email` becomes its HMAC-SHA256 (key `NEMI_HASH_KEY`,
+   required when `DEBUG` is off: `migrate` refuses to run without it),
    `first_name`, `last_name`, `raw_text`, `ai_reason`, `decision_reason` and the event notes are
    emptied, `ai_summary` becomes a neutral line, `anonymized_at` is set. The Gmail ids
    (`external_id`, `thread_id`) are kept so that a replayed intake does not create the request
@@ -268,6 +269,9 @@ with the header `X-NEMI-Token: <DJANGO_TO_N8N_TOKEN>` and a 10-second timeout.
   requester without another call: `"sender_email": "jane@example.com", "first_name": "Jane",
   "last_name": "Doe", "thread_id": "18c2f0a1b2"` (names may be empty). These fields were added
   after the first version: a workflow that reads only `request_id` keeps working.
+- These bodies hold personal data. In the n8n workflows that receive them, turn off
+  "Save successful production executions" (or prune executions after a day): otherwise the
+  names and email stay in n8n's execution history after the request is closed and anonymized.
 - **The n8n Webhook nodes must answer immediately** (Respond: *Immediately*), not when the last
   node finishes. Django waits at most 10 seconds and moves the request to `error` on a timeout,
   while the deletion workflow (connectors, `proofs/`, confirmation email) can take longer.

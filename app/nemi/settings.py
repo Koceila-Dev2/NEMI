@@ -131,7 +131,8 @@ REST_FRAMEWORK = {
 N8N_SERVICE_TOKEN = env("N8N_SERVICE_TOKEN", default="")
 
 # Key of the HMAC-SHA256 that replaces the requester's email at closure. Keep it stable:
-# changing it changes every hash in the registry. Falls back to SECRET_KEY when empty.
+# changing it changes every hash in the registry. Required when DEBUG is off (system check
+# proofs.E001, run by `migrate`); with DEBUG on, SECRET_KEY is used when it is empty.
 NEMI_HASH_KEY = env("NEMI_HASH_KEY", default="")
 DJANGO_TO_N8N_TOKEN = env("DJANGO_TO_N8N_TOKEN", default="")
 N8N_WEBHOOK_BASE_URL = env("N8N_WEBHOOK_BASE_URL", default="")

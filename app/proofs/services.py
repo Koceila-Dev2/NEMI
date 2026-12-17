@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
 from django.utils import timezone
 
@@ -164,8 +165,11 @@ def email_hash(email: str) -> str:
     """HMAC-SHA256 of the normalized email with the server key, as 64 hex characters.
 
     A plain SHA-256 of an email can be reversed by hashing a list of known addresses;
-    without the key, this one cannot.
+    without the key, this one cannot. Only with DEBUG on may it fall back to SECRET_KEY;
+    the `proofs.E001` system check stops a production start without the key.
     """
+    if not settings.NEMI_HASH_KEY and not settings.DEBUG:
+        raise ImproperlyConfigured("NEMI_HASH_KEY is not set.")
     key = (settings.NEMI_HASH_KEY or settings.SECRET_KEY).encode()
     return hmac.new(key, email.strip().lower().encode(), hashlib.sha256).hexdigest()
 
