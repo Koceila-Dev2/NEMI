@@ -4,7 +4,15 @@ from django.conf import settings
 from django.urls import path
 from django.views.generic import TemplateView
 
-from dashboard.views import BoardView, DecisionView, HomeView, RequestDetailView, ToolsView
+from dashboard.views import (
+    BoardView,
+    CertificateView,
+    DecisionView,
+    HomeView,
+    RequestDetailView,
+    ToolsView,
+    certificate_json,
+)
 
 app_name = "dashboard"
 
@@ -14,6 +22,10 @@ urlpatterns = [
     path("requests/<int:pk>/", RequestDetailView.as_view(), name="request-detail"),
     path("requests/<int:pk>/decide/", DecisionView.as_view(), name="request-decide"),
     path("tools/", ToolsView.as_view(), name="tools"),
+    # Public, opened from the confirmation email. proofs.services.CERTIFICATE_PATH builds
+    # this same URL: keep them equal (a test checks it).
+    path("certificates/<str:token>/", CertificateView.as_view(), name="certificate"),
+    path("certificates/<str:token>/certificate.json", certificate_json, name="certificate-json"),
 ]
 
 if settings.DEBUG:

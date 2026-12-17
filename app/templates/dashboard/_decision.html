@@ -51,6 +51,7 @@ ignores a second click anyway (dsr.decisions).
 
   {% elif status == "deleted" or status == "proof_stored" %}
   <p class="mt-2 text-sm text-success">Deleted. NEMI is sending the confirmation to the person.</p>
+  {% if dsr.certificate_token %}<a href="{% url 'dashboard:certificate' dsr.certificate_token %}" class="btn-secondary mt-4 w-full" hx-boost="false" target="_blank" rel="noopener">Open the certificate</a>{% endif %}
 
   {% elif status == "rejected" %}
   <p class="mt-2 text-sm text-ink">Rejected. NEMI is sending the refusal to the person.</p>
@@ -61,6 +62,7 @@ ignores a second click anyway (dsr.decisions).
   {% if dsr.certificate_sha256 %}
   <p class="mt-3 text-xs text-muted">Certificate SHA-256</p>
   <p class="mt-1 break-all font-mono text-xs text-ink">{{ dsr.certificate_sha256 }}</p>
+  {% if dsr.certificate_token %}<a href="{% url 'dashboard:certificate' dsr.certificate_token %}" class="btn-secondary mt-4 w-full" hx-boost="false" target="_blank" rel="noopener">Open the certificate</a>{% endif %}
   {% endif %}
 
   {% elif status == "not_applicable" %}
