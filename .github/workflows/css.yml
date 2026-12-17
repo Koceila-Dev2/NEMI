@@ -1,0 +1,53 @@
+# nemi.css is built from the templates and committed, so the server needs no build step.
+# This check rebuilds it with the same Tailwind version and fails if the committed file differs:
+# a class added to a template without rebuilding would otherwise ship unstyled.
+name: CSS is up to date
+
+on:
+  pull_request:
+    paths:
+      - "app/**/*.html"
+      - "app/**/*.py"
+      - "app/static/css/**"
+      - "app/static/js/nemi.js"
+      - "tailwind.config.js"
+      - ".github/workflows/css.yml"
+  push:
+    branches: [frontend, integration, main]
+    paths:
+      - "app/**/*.html"
+      - "app/**/*.py"
+      - "app/static/css/**"
+      - "app/static/js/nemi.js"
+      - "tailwind.config.js"
+      - ".github/workflows/css.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  css:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download the Tailwind CSS 3.4.17 standalone CLI
+        working-directory: ${{ runner.temp }}
+        run: |
+          base=https://github.com/tailwindlabs/tailwindcss/releases/download/v3.4.17
+          curl -fsSLO "$base/tailwindcss-linux-x64"
+          curl -fsSLO "$base/sha256sums.txt"
+          grep 'tailwindcss-linux-x64$' sha256sums.txt | awk '{print $1"  tailwindcss-linux-x64"}' | sha256sum -c -
+          chmod +x tailwindcss-linux-x64
+
+      - name: Rebuild nemi.css
+        run: >
+          "$RUNNER_TEMP/tailwindcss-linux-x64" -c tailwind.config.js
+          -i app/static/css/input.css -o app/static/css/nemi.css --minify
+
+      - name: Compare with the committed file
+        run: |
+          if ! git diff --quiet -- app/static/css/nemi.css; then
+            echo "::error file=app/static/css/nemi.css::nemi.css is out of date. Rebuild it (docs/frontend.md, Build the CSS) and commit it."
+            exit 1
+          fi
