@@ -70,3 +70,14 @@ def test_sidebar_shows_the_user_and_a_full_page_sign_out(dpo_client) -> None:
 
     assert "Dana" in html
     assert 'action="/accounts/logout/" hx-boost="false"' in html
+
+
+def test_an_account_created_with_capitals_can_sign_in(client, django_user_model) -> None:
+    django_user_model.objects.create_user(username="Admin@Example.com", password=DPO_PASSWORD)
+
+    response = client.post(
+        "/accounts/login/", {"username": "admin@example.com", "password": DPO_PASSWORD}
+    )
+
+    assert response.status_code == 302
+    assert client.get("/").status_code == 200

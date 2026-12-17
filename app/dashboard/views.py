@@ -16,7 +16,7 @@ from django.views.generic import DetailView, TemplateView, View
 from django.views.generic.detail import SingleObjectMixin
 
 from connectors.models import Connector
-from dashboard.board import board_for, found_rows, register_for, requests_for
+from dashboard.board import board_for, found_rows, register_for
 from dashboard.forms import ConnectorSettingsForm, SignInForm
 from dsr import decisions
 from dsr.models import DeletionRequest, Status
@@ -100,7 +100,8 @@ class RequestDetailView(HtmxLoginRequiredMixin, OrganizationScopedMixin, DetailV
     context_object_name = "dsr"
 
     def get_queryset(self):
-        return requests_for(self.request.user).select_related("organization")
+        # Extends the mixin's queryset, so the organization isolation stays in one place.
+        return super().get_queryset().select_related("organization", "registry_entry")
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)

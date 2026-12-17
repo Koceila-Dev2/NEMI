@@ -1,6 +1,7 @@
 """Forms of the DPO pages."""
 
 from django import forms
+from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import AuthenticationForm, UsernameField
 
 from connectors.models import Connector
@@ -32,8 +33,14 @@ class SignInForm(AuthenticationForm):
     }
 
     def clean_username(self) -> str:
-        """Accounts are stored with a lowercase email: accept any case."""
-        return self.cleaned_data["username"].strip().lower()
+        """Accept the email in any case. NEMI stores it lowercase, but an account made by
+        `createsuperuser` or in the admin keeps the case it was typed with: use that one."""
+        email = self.cleaned_data["username"].strip()
+        users = get_user_model().objects
+        if users.filter(username=email.lower()).exists():
+            return email.lower()
+        stored = list(users.filter(username__iexact=email).values_list("username", flat=True)[:2])
+        return stored[0] if len(stored) == 1 else email.lower()
 
 
 class ConnectorSettingsForm(forms.ModelForm):
