@@ -6,6 +6,7 @@ from django.conf import settings
 from django.db import models
 
 from organizations.models import Organization
+from organizations.scoping import OrganizationQuerySet, RequestOrganizationQuerySet
 
 
 class Status(models.TextChoices):
@@ -108,6 +109,8 @@ class DeletionRequest(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    objects = OrganizationQuerySet.as_manager()
+
     class Meta:
         ordering = ["-received_at"]
         constraints = [
@@ -148,6 +151,8 @@ class RequestEvent(models.Model):
     note = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
+    objects = OrganizationQuerySet.as_manager()
+
     class Meta:
         ordering = ["created_at", "pk"]
 
@@ -161,6 +166,8 @@ class MailLog(models.Model):
     request = models.ForeignKey(DeletionRequest, on_delete=models.CASCADE, related_name="mails")
     mail_type = models.CharField(max_length=30, choices=MailType.choices)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = RequestOrganizationQuerySet.as_manager()
 
     class Meta:
         ordering = ["created_at", "pk"]
