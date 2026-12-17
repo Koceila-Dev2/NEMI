@@ -188,3 +188,26 @@ def test_registry_entry_outlives_a_purge(deletion_request: DeletionRequest) -> N
     entry = RegistryEntry.objects.get()
     assert entry.request is None
     assert entry.outcome == RegistryEntry.Outcome.REJECTED
+
+
+def test_hash_key_check(settings) -> None:
+    from proofs.checks import check_hash_key
+
+    settings.NEMI_HASH_KEY = "set"
+    assert check_hash_key() == []
+    settings.NEMI_HASH_KEY = ""
+    settings.DEBUG = True
+    assert [m.id for m in check_hash_key()] == ["proofs.W001"]
+    settings.DEBUG = False
+    assert [m.id for m in check_hash_key()] == ["proofs.E001"]
+
+
+def test_no_fallback_on_secret_key_in_production(settings) -> None:
+    from django.core.exceptions import ImproperlyConfigured
+
+    settings.NEMI_HASH_KEY = ""
+    settings.DEBUG = False
+    with pytest.raises(ImproperlyConfigured):
+        services.email_hash("jane@example.com")
+    settings.DEBUG = True
+    assert services.email_hash("jane@example.com") == services.email_hash("JANE@example.com")
