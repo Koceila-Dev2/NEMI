@@ -12,6 +12,7 @@ from dashboard.views import (
     RegisterExportView,
     RegisterView,
     RequestDetailView,
+    ToolSettingsView,
     ToolsView,
     certificate_json,
 )
@@ -24,6 +25,7 @@ urlpatterns = [
     path("requests/<int:pk>/", RequestDetailView.as_view(), name="request-detail"),
     path("requests/<int:pk>/decide/", DecisionView.as_view(), name="request-decide"),
     path("tools/", ToolsView.as_view(), name="tools"),
+    path("tools/<int:pk>/", ToolSettingsView.as_view(), name="tool-settings"),
     path("registry/", RegisterView.as_view(), name="registry"),
     path("registry/export.csv", RegisterExportView.as_view(), name="registry-export"),
     # Public, opened from the confirmation email. proofs.services.CERTIFICATE_PATH builds

@@ -3,6 +3,7 @@
 import pytest
 from django.urls import reverse
 
+from connectors.models import Connector
 from dashboard import demo
 from dsr.models import DeletionRequest, Status
 from organizations.models import Membership, Organization
@@ -250,6 +251,90 @@ def test_tools_page_shows_connected_and_coming_soon(dpo_client, demo_shop) -> No
 
     for name in ("Gmail", "Supabase", "Airtable"):
         assert name in html
-    assert html.count(">Connected<") == 3
+    assert html.count(">Active<") == 3
+    assert html.count('type="submit" class="btn-secondary ml-auto">Save<') == 3
     assert "Coming soon" in html and "HubSpot" in html
     assert "CLIENT_DEMO_DATABASE_URL" in html  # the secret's name, never its value
+
+
+def _airtable(organization: Organization) -> Connector:
+    return Connector.objects.get(organization=organization, system="airtable")
+
+
+def _settings(connector: Connector, enabled: bool, mode: str) -> dict[str, str]:
+    data = {f"tool-{connector.pk}-mode": mode}
+    if enabled:
+        data[f"tool-{connector.pk}-enabled"] = "on"
+    return data
+
+
+def test_dpo_pauses_a_tool_and_switches_its_mode(dpo_client, demo_shop) -> None:
+    airtable = _airtable(demo_shop)
+    url = reverse("dashboard:tool-settings", args=[airtable.pk])
+
+    response = dpo_client.post(url, _settings(airtable, False, "simulated"), follow=True)
+
+    airtable.refresh_from_db()
+    assert (airtable.enabled, airtable.mode) == (False, "simulated")
+    html = response.content.decode()
+    assert "Airtable saved: paused, simulated mode." in html
+    assert ">Paused<" in html
+    assert response.redirect_chain[-1][0].endswith("/tools/#tool-airtable")
+    # The dashboard lists only the active tools.
+    assert "2 tools connected" in dpo_client.get(reverse("dashboard:home")).content.decode()
+
+
+def test_saving_the_same_settings_changes_nothing(dpo_client, demo_shop) -> None:
+    airtable = _airtable(demo_shop)
+    before = airtable.updated_at
+    url = reverse("dashboard:tool-settings", args=[airtable.pk])
+
+    response = dpo_client.post(url, _settings(airtable, True, "real"), follow=True)
+
+    airtable.refresh_from_db()
+    assert airtable.updated_at == before
+    assert "Airtable: nothing changed." in response.content.decode()
+
+
+def test_an_unknown_mode_is_refused(dpo_client, demo_shop) -> None:
+    airtable = _airtable(demo_shop)
+    url = reverse("dashboard:tool-settings", args=[airtable.pk])
+
+    response = dpo_client.post(url, _settings(airtable, False, "dry-run"), follow=True)
+
+    airtable.refresh_from_db()
+    assert (airtable.enabled, airtable.mode) == (True, "real")
+    assert "these settings could not be saved" in response.content.decode()
+
+
+def test_viewer_sees_the_tools_but_cannot_change_them(client, demo_shop, django_user_model) -> None:
+    viewer = django_user_model.objects.create_user(username="viewer@example.com")
+    Membership.objects.create(user=viewer, organization=demo_shop, role=Membership.Role.VIEWER)
+    client.force_login(viewer)
+    airtable = _airtable(demo_shop)
+
+    html = client.get(reverse("dashboard:tools")).content.decode()
+    response = client.post(
+        reverse("dashboard:tool-settings", args=[airtable.pk]), _settings(airtable, False, "real")
+    )
+
+    assert "Airtable" in html and ">Save<" not in html
+    assert response.status_code == 403
+    airtable.refresh_from_db()
+    assert airtable.enabled
+
+
+def test_tools_of_another_organization_are_out_of_reach(dpo_client, demo_shop) -> None:
+    other = Organization.objects.create(name="Other", slug="other", dpo_email="o@ex.com")
+    theirs = Connector.objects.create(organization=other, system="airtable", enabled=True)
+    url = reverse("dashboard:tool-settings", args=[theirs.pk])
+
+    assert dpo_client.post(url, _settings(theirs, False, "real")).status_code == 404
+    theirs.refresh_from_db()
+    assert theirs.enabled
+
+
+def test_tool_settings_need_a_post(dpo_client, demo_shop) -> None:
+    url = reverse("dashboard:tool-settings", args=[_airtable(demo_shop).pk])
+
+    assert dpo_client.get(url).status_code == 405
