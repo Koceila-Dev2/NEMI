@@ -1,10 +1,10 @@
 name: Close issues from commits
 
 # GitHub closes an issue from "Closes #N" only once the commit reaches the default branch.
-# Our work stays on backend, frontend and dev until the release, so close them on push there.
+# Our work stays on backend, frontend and integration until the release, so close them on push there.
 on:
   push:
-    branches: [backend, frontend, dev]
+    branches: [backend, frontend, integration]
 
 permissions:
   issues: write

@@ -1,6 +1,6 @@
 <!--
 Title: the ticket IDs and a short summary, for example "T1-T6: Django core and internal API".
-Target: `dev` (from `backend` or `frontend`), or `main` (from `dev`, release only).
+Target: `integration` (from `backend` or `frontend`), or `main` (from `integration`, release only).
 -->
 
 ## Tickets
