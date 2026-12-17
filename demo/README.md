@@ -97,7 +97,7 @@ To give the DPO pages something to show before n8n sends real requests:
 uv run python app/manage.py seed_demo --dpo you@example.com
 ```
 
-It creates the `demo-shop` organization, its connected tools and ten requests from the personas below, in every state (to approve, in review, waiting for information, erased, rejected), spread over six weeks. They go through the real services, so each has its events, proofs, certificate and registry entry, but no webhook is sent and nothing is deleted in `client-demo` or Airtable. `--dpo` gives that account DPO access; a new account has no password until `python app/manage.py changepassword you@example.com`.
+It creates the `demo-shop` organization, its connected tools and ten requests, in every state (to approve, in review, waiting for information, erased, rejected), spread over six weeks. They go through the real services, so each has its events, proofs, certificate and registry entry, but no webhook is sent and nothing is deleted in `client-demo` or Airtable. Their people are invented and exist nowhere else (not in `client-demo`, not in Airtable, not in the test emails, addresses on the reserved `example.net`): a decision taken on one by mistake finds nobody to delete, the control records stay intact, and the test emails never appear twice on the dashboard. A test keeps it so. `--dpo` gives that account DPO access; a new account has no password until `python app/manage.py changepassword you@example.com`.
 
 Replaying the command keeps what exists. `seed_demo --clear` deletes only these showcase requests (their `external_id` starts with `showcase-`), never a request that came through n8n.
 

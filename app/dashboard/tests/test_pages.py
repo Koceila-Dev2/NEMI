@@ -70,8 +70,8 @@ def test_dashboard_lists_what_waits_for_the_dpo(dpo_client, demo_shop, other_sho
     assert "5 requests waiting for you" in html
     assert "Most urgent:" in html and 'data-level="red"' in html
     assert "3 tools connected" in html and "Airtable, Gmail, Supabase" in html
-    assert "c***@example.com" in html
-    assert "camille.martin@example.com" not in html  # lists never show a full address
+    assert "m***@example.net" in html
+    assert "margaux.delorme@example.net" not in html  # lists never show a full address
     assert "Third party" in html and "Injection suspected" in html
     assert "Anonymized" in html
     assert "secret.person" not in html and "s***@example.org" not in html
@@ -115,13 +115,13 @@ def test_detail_shows_summary_findings_and_timeline(dpo_client, demo_shop) -> No
 
     html = dpo_client.get(reverse("dashboard:request-detail", args=[request.pk])).content.decode()
 
-    assert "Request from c***@example.com" in html
+    assert "Request from m***@example.net" in html
     assert request.ai_summary in html
     assert "Customer profile" in html and "Newsletter subscriptions" in html
     assert "Airtable" in html
     assert "Person found: waiting for your approval" in html
     assert "Approve deletion" in html and "Reject with reason" in html
-    assert "camille.martin@example.com" in html  # the original message, for the DPO only
+    assert "margaux.delorme@example.net" in html  # the original message, for the DPO only
     assert "hx-select" not in html  # nothing moves on its own: no refresh
 
 
@@ -185,7 +185,7 @@ def test_reject_needs_a_reason(dpo_client, demo_shop, webhooks, decide) -> None:
     assert request.status == Status.NEEDS_REVIEW
     assert webhooks == []
 
-    decide(dpo_client, request, "reject", reason="Only Léa can ask for her own data.")
+    decide(dpo_client, request, "reject", reason="Only Clara can ask for her own data.")
     request.refresh_from_db()
     assert request.status == Status.REJECTED
     assert [name for name, _ in webhooks] == ["send-refusal"]
