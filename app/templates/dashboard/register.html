@@ -1,0 +1,75 @@
+{% extends "layouts/app.html" %}
+{% load nemi_ui %}
+{% comment %}
+Proofs and register (J14), with the compliance counter (J16) and the CSV export (J15). Only
+hashes, counts and dates: a closed request keeps no personal data in clear.
+{% endcomment %}
+{% block title %}Proofs and register{% endblock %}
+{% block page_title %}Proofs and register{% endblock %}
+{% block page_subtitle %}Every answered request, how it ended and its certificate.{% endblock %}
+{% block page_actions %}
+{% if register.entries %}
+<a href="{% url 'dashboard:registry-export' %}" class="btn-secondary" hx-boost="false" download>Export the register (CSV)</a>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="grid gap-4 sm:grid-cols-3">
+  <section class="card p-5">
+    <p class="text-sm font-semibold text-ink">{{ register.answered }} request{{ register.answered|pluralize }} answered</p>
+    <p class="mt-1 text-xs text-muted">Closed, with a confirmation or a reasoned refusal</p>
+  </section>
+  <section class="card p-5">
+    <p class="text-sm font-semibold text-ink">{% if register.on_time_percent is not None %}{{ register.on_time_percent }}% within the legal deadline{% else %}No answer yet{% endif %}</p>
+    <p class="mt-1 text-xs text-muted">{{ register.on_time }} of {{ register.answered }} answered within one month</p>
+  </section>
+  <section class="card p-5">
+    <p class="text-sm font-semibold text-ink">≈ {{ register.hours_saved }} h saved</p>
+    <p class="mt-1 text-xs text-muted">Estimate: 36 min of manual work per request</p>
+  </section>
+</div>
+
+<section class="card mt-6 p-5">
+  <h2 class="section-title mb-4">Register</h2>
+  {% if register.entries %}
+  <div class="table-wrap overflow-x-auto">
+    <table class="table">
+      <thead>
+        <tr><th>Request</th><th>Person</th><th>Received</th><th>Closed</th><th>Outcome</th><th>Turnaround</th><th>Certificate</th></tr>
+      </thead>
+      <tbody>
+        {% for entry in register.entries %}
+        <tr>
+          <td class="whitespace-nowrap">{% if entry.request %}<a href="{% url 'dashboard:request-detail' entry.request_id %}" class="font-medium">#{{ entry.request_id }}</a>{% else %}<span class="text-muted">Deleted</span>{% endif %}</td>
+          <td><code class="font-mono text-xs" title="HMAC-SHA256 of the email: {{ entry.email_sha256 }}">{{ entry.email_sha256|slice:":10" }}…</code></td>
+          <td class="whitespace-nowrap">{{ entry.received_at|date:"M j" }}</td>
+          <td class="whitespace-nowrap">{{ entry.closed_at|date:"M j" }}</td>
+          <td class="whitespace-nowrap">{% status_badge "closed" entry.outcome %}</td>
+          <td class="whitespace-nowrap">{% if entry.days_to_close %}{{ entry.days_to_close }} day{{ entry.days_to_close|pluralize }}{% else %}Same day{% endif %}</td>
+          <td class="whitespace-nowrap">
+            {% if entry.certificate_sha256 and entry.request.certificate_token %}
+            <a href="{% url 'dashboard:certificate' entry.request.certificate_token %}" class="text-sm font-medium" hx-boost="false" target="_blank" rel="noopener" title="SHA-256 {{ entry.certificate_sha256 }}">View</a>
+            <span class="text-line">·</span>
+            <a href="{% url 'dashboard:certificate-json' entry.request.certificate_token %}" class="text-sm font-medium" hx-boost="false" download>JSON</a>
+            {% else %}<span class="text-muted">No deletion</span>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="text-sm text-muted">No request answered yet. Each closed request appears here with its certificate.</p>
+  {% endif %}
+</section>
+
+<section class="card mt-6 p-5">
+  <h2 class="section-title">What the register keeps</h2>
+  <p class="mt-2 text-sm text-muted">
+    For each answered request: its type, the dates, the tools searched, the outcome, and two fingerprints:
+    one of the person's email (a keyed hash, so the register can show that the same person asked twice
+    without storing their address) and one of the certificate. Names, addresses and messages are deleted
+    when the request closes.
+  </p>
+</section>
+{% endblock %}

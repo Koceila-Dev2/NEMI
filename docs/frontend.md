@@ -26,6 +26,9 @@ The DPO pages are Django templates with [htmx](https://htmx.org) and Tailwind CS
 | `/requests/<id>/` | Request detail (J11) | Assistant's summary, alerts (third party, injection, duplicate…), what was found per tool and after deletion, timeline, original message. Refreshes itself while a deletion runs |
 | `/requests/<id>/decide/` | DPO decision (J12) | POST `action` = approve, reject (with `reason`), confirm, dismiss or retry, through `dsr.decisions`. Only a DPO or admin of the organization; another organization's request is a 404 |
 | `/tools/` | Connected tools (J9) | Enabled connectors, where their secret is kept (its name only), next tools as "Coming soon" |
+| `/registry/` | Proofs and register (J14) | Every closed request: outcome, turnaround, email fingerprint, certificate. Counters (J16): answered, share within the deadline, time saved (estimate, 36 min per request) |
+| `/registry/export.csv` | Register export (J15) | The register as CSV for an audit: hashes, dates, outcome and certificate links, no personal data in clear |
+| `/certificates/<token>/` | Erasure certificate (J13) | Public, no login: the link of the confirmation email (`proofs.services.CERTIFICATE_PATH`). What was deleted where, the fingerprints, the certificate's SHA-256 checked again. `certificate.json` next to it serves the canonical JSON whose SHA-256 is that fingerprint |
 
 Every query goes through `for_user()` (see `docs/isolation.md`). Lists show emails masked (`c***@example.com`); a closed request shows "Anonymized". Approving needs a second click in a confirmation dialog, and the decision services ignore a second click anyway: n8n gets one webhook per decision.
 

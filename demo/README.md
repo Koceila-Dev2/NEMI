@@ -8,6 +8,7 @@ Data for the demo: the CRM of a fictional online shop, where NEMI finds and eras
 | `client_demo/seed.sql` | 20 customer records, their orders and newsletter subscriptions |
 | `client_demo/fingerprint.sql` | Hash of the current data, to check that a replay gives the same state |
 | `airtable_seed.py` | Resets the Airtable `Contacts` table to the same 20 records |
+| `reset.py` | Resets client-demo, Airtable and the demo organization in NEMI before a demo, with the jury's record (`--jury`) |
 
 ## client-demo database
 
@@ -71,6 +72,22 @@ The script reads the contacts from `client_demo/seed.sql`, so both systems alway
 
 - **API quota.** A reset costs about 7 API calls. The free plan allows 1,000 calls a month per workspace, shared with n8n.
 - **Trash.** A deleted record stays restorable for 7 days in the base trash.
+
+## Reset before a demo
+
+One command puts everything back, in a few seconds:
+
+```bash
+railway run -s NEMI -e production -- uv run python demo/reset.py --jury jury@example.org --name "Alex Martin"
+```
+
+1. **client-demo**: replays `client_demo/seed.sql`, then adds the jury's own customer record, two orders and a newsletter subscription. Their request then finds 4 occurrences: 3 tables in Supabase and 1 contact in Airtable.
+2. **Airtable**: resets the `Contacts` table to the same people, the jury included.
+3. **NEMI**: runs `manage.py reset_demo --yes`. Every request of `demo-shop` is deleted (from n8n or the showcase), with its events, mails, proofs, registry entry and stored idempotent answers, so the same emails can be sent again. The answered showcase requests come back, so the register has history and nothing waits for the DPO. Users, connectors and settings stay.
+
+`railway run` gives the script NEMI's production settings (`DATABASE_URL`, `SECRET_KEY`, `NEMI_HASH_KEY`); `CLIENT_DEMO_ADMIN_DATABASE_URL` and the Airtable variables come from `.env`. The school Wi-Fi blocks Postgres: use a 4G hotspot. Without `--name`, the name comes from the address (`alex.martin@…` becomes Alex Martin). `--skip-nemi` leaves NEMI alone, `--dry-run` only prints the plan. Every step can be replayed.
+
+NEMI alone, from a shell on Railway (`railway ssh -s NEMI`): `/opt/venv/bin/python app/manage.py reset_demo` (it asks before deleting; `--empty` leaves no request at all).
 
 ## Showcase requests in NEMI
 

@@ -4,6 +4,7 @@ from typing import Any
 
 from django import template
 from django.urls import NoReverseMatch, reverse
+from django.utils.dateparse import parse_datetime
 from django.utils.html import format_html
 
 from dashboard import display
@@ -85,3 +86,9 @@ def event_text(to_status: str) -> str:
 def actor_label(actor: str) -> str:
     """`agent` -> "Assistant"."""
     return display.ACTOR_LABELS.get(actor, actor)
+
+
+@register.filter
+def parse_iso(value: str | None) -> Any:
+    """ISO 8601 text (as stored in a certificate) -> datetime, for the `date` filter."""
+    return parse_datetime(value) if value else None

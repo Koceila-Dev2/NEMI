@@ -1,5 +1,6 @@
 """Views of the DPO pages. Queries go through `for_user`: never another organization's rows."""
 
+import csv
 from typing import Any
 
 from django.conf import settings
@@ -8,13 +9,13 @@ from django.contrib.auth import views as auth_views
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied
-from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
+from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect, JsonResponse
 from django.urls import reverse, reverse_lazy
 from django.views.generic import DetailView, TemplateView, View
 from django.views.generic.detail import SingleObjectMixin
 
 from connectors.models import Connector
-from dashboard.board import board_for, found_rows, requests_for
+from dashboard.board import board_for, found_rows, register_for, requests_for
 from dashboard.forms import SignInForm
 from dsr import decisions
 from dsr.models import DeletionRequest, Status
@@ -22,6 +23,8 @@ from dsr.routing import is_identity_result
 from dsr.services import TransitionNotAllowed
 from organizations.models import Membership
 from organizations.scoping import OrganizationScopedMixin
+from proofs.models import DeletionProof
+from proofs.services import build_certificate, certificate_sha256
 
 DECIDING_ROLES = (Membership.Role.ADMIN, Membership.Role.DPO)
 # Statuses that move on their own: the detail page refreshes itself until they settle.
@@ -194,3 +197,114 @@ class ToolsView(HtmxLoginRequiredMixin, TemplateView):
             "connectors": connectors,
             "coming_soon": [name for name in COMING_SOON if name not in connected],
         }
+
+
+def _certified_request(token: str) -> DeletionRequest:
+    """The request whose certificate this token opens. The token (256 random bits) is the key."""
+    try:
+        return DeletionRequest.objects.select_related("organization").get(
+            certificate_token=token, certificate_sha256__gt=""
+        )
+    except DeletionRequest.DoesNotExist as error:
+        raise Http404("No certificate for this link.") from error
+
+
+class CertificateView(TemplateView):
+    """Public erasure certificate (J13), opened from the link in the confirmation email.
+
+    No login: the unguessable token is the key. The page holds no personal data, only counts,
+    hashes and dates, and checks that the certificate still matches its recorded SHA-256.
+    """
+
+    template_name = "dashboard/certificate.html"
+
+    def get(self, request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponse:
+        response = super().get(request, *args, **kwargs)
+        response["X-Robots-Tag"] = "noindex, nofollow"
+        response["Referrer-Policy"] = "no-referrer"
+        return response
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        dsr = _certified_request(kwargs["token"])
+        certificate = build_certificate(dsr)
+        sha256 = certificate_sha256(certificate)
+        entry = getattr(dsr, "registry_entry", None)
+        proofs = DeletionProof.objects.for_organization(dsr.organization_id).filter(
+            request=dsr, attempt=dsr.attempt
+        )
+        return {
+            **super().get_context_data(**kwargs),
+            "dsr": dsr,
+            "certificate": certificate,
+            "proofs": proofs.order_by("system", "object"),
+            "sha256": dsr.certificate_sha256,
+            "verified": sha256 == dsr.certificate_sha256,
+            "closed_at": entry.closed_at if entry else None,
+        }
+
+
+def certificate_json(request: HttpRequest, token: str) -> JsonResponse:
+    """The certificate as canonical JSON: its SHA-256 is the one printed on the page."""
+    dsr = _certified_request(token)
+    response = JsonResponse(
+        build_certificate(dsr),
+        json_dumps_params={"sort_keys": True, "separators": (",", ":"), "ensure_ascii": False},
+    )
+    response["X-Robots-Tag"] = "noindex, nofollow"
+    response["Content-Disposition"] = f'inline; filename="nemi-certificate-{dsr.pk}.json"'
+    return response
+
+
+class RegisterView(HtmxLoginRequiredMixin, TemplateView):
+    """Proofs and register (J14): every closed request, its outcome and its certificate."""
+
+    template_name = "dashboard/register.html"
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        return {**super().get_context_data(**kwargs), "register": register_for(self.request.user)}
+
+
+REGISTER_CSV_COLUMNS = (
+    "request_id",
+    "organization",
+    "request_type",
+    "outcome",
+    "received_at",
+    "closed_at",
+    "days_to_close",
+    "systems",
+    "email_sha256",
+    "certificate_sha256",
+    "certificate_url",
+)
+
+
+class RegisterExportView(RegisterView):
+    """The register as CSV, for an audit (J15). Hashes only: no personal data in clear."""
+
+    def get(self, request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponse:
+        response = HttpResponse(content_type="text/csv; charset=utf-8")
+        response["Content-Disposition"] = 'attachment; filename="nemi-register.csv"'
+        writer = csv.writer(response)
+        writer.writerow(REGISTER_CSV_COLUMNS)
+        for entry in register_for(request.user).entries:
+            token = entry.request.certificate_token if entry.request else None
+            url = ""
+            if token and entry.certificate_sha256:
+                url = request.build_absolute_uri(reverse("dashboard:certificate", args=[token]))
+            writer.writerow(
+                [
+                    entry.request_id or "",
+                    entry.organization.slug,
+                    entry.request_type,
+                    entry.outcome,
+                    entry.received_at.isoformat(),
+                    entry.closed_at.isoformat(),
+                    entry.days_to_close,
+                    " ".join(entry.systems or []),
+                    entry.email_sha256,
+                    entry.certificate_sha256,
+                    url,
+                ]
+            )
+        return response
