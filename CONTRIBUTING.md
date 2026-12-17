@@ -32,6 +32,18 @@ frontend ──┘
 
 Files that belong to neither side (docs, demo data, scripts) go through the branch of whoever works on them.
 
+Work on each ticket in a short branch cut from your side's branch and named after the ticket, such as `feat/T7-decision-service` or `fix/J12-double-click`. Merge it back with `--no-ff`, so the history keeps one branch per ticket:
+
+```bash
+git switch frontend && git pull
+git switch -c feat/J10-dashboard
+# commit, then:
+git switch frontend
+git merge --no-ff feat/J10-dashboard
+git push
+git branch -d feat/J10-dashboard
+```
+
 Rules:
 
 - `main` and `integration` only change through pull requests. Never commit to them directly.
