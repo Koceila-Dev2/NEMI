@@ -30,7 +30,7 @@ and retry with the same key.
 | `POST occurrences/` | `lookup:{request_id}:{message_id}` |
 | `POST proofs/` | `proofs:{request_id}:{attempt}` |
 
-`POST mails/` and `POST close/` are idempotent by construction and need no key.
+`POST mails/`, `POST requests/{id}/slack/` and `POST close/` are idempotent by construction and need no key.
 
 ## Status of each endpoint
 
@@ -38,6 +38,7 @@ and retry with the same key.
 | --- | --- |
 | `POST requests/` | real |
 | `POST requests/{id}/mails/` | real |
+| `POST requests/{id}/slack/` | optional, requires Slack configuration |
 | `GET requests/by-thread/{thread_id}/` | real |
 | `GET requests/due-soon/?days=20` | real |
 | `POST requests/{id}/classification/` | real |
@@ -85,6 +86,23 @@ curl -s -X POST $BASE/requests/1/mails/ \
 `201 {"send": true}` the first time: send the mail. Then `200 {"send": false}`: do not send.
 `mail_type` is one of `acknowledgement`, `needs_info`, `confirmation`, `refusal`,
 `dpo_alert_review`, `dpo_alert_d20`, `dpo_alert_d27`, `dpo_alert_error`.
+
+### Register a private Slack review
+
+```bash
+curl -s -X POST $BASE/requests/1/slack/ \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{}'
+```
+
+This endpoint is idempotent by construction. A one-to-one binding allows at most one
+review record per request. Replays return the current status. For `pending_validation`
+or `needs_review`, the worker publishes a private card. Only eligible erasure requests
+offer approval. Registration never changes the decision. A successful response such
+as `{"status":"pending_validation"}` does not confirm delivery.
+
+Missing configuration returns HTTP 200 with `{"enabled":false}`. A missing request,
+wrong organization or missing active DPO returns 404. See [Slack setup](slack-approval.md)
+for the signed interaction endpoint and worker.
 
 ### Classification
 

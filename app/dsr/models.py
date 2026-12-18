@@ -179,3 +179,19 @@ class MailLog(models.Model):
 
     def __str__(self) -> str:
         return f"{self.mail_type} for request #{self.request_id}"
+
+
+class SlackReview(models.Model):
+    """Single DM and durable action queue for a request. Contains no mail content."""
+
+    request = models.OneToOneField(DeletionRequest, primary_key=True, on_delete=models.CASCADE)
+    binding = models.CharField(max_length=64)
+    channel = models.CharField(max_length=32, blank=True)
+    message_ts = models.CharField(max_length=32, blank=True)
+    shown = models.CharField(max_length=32, blank=True)
+    queued_at = models.DateTimeField(null=True)
+    approved_at = models.DateTimeField(null=True)
+    objects = RequestOrganizationQuerySet.as_manager()
+
+    def __str__(self) -> str:
+        return f"Slack review for request #{self.request_id}"

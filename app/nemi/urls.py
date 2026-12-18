@@ -6,6 +6,7 @@ from django.urls import include, path
 from nemi.views import healthz
 
 urlpatterns = [
+    path("", include("dsr.slack_review")),
     path("admin/", admin.site.urls),
     path("healthz", healthz, name="healthz"),
     path("api/internal/", include("api.urls")),
