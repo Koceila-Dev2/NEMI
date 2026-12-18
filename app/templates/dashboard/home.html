@@ -1,18 +1,22 @@
 {% extends "layouts/app.html" %}
-{% comment %}Placeholder of the DPO dashboard: J10 fills it with the requests.{% endcomment %}
+{% comment %}
+DPO dashboard (J10). The board refreshes itself every 3 seconds while the tab is visible, so a
+new request appears without reloading; nemi.js makes a newcomer glow once.
+{% endcomment %}
 {% block title %}Dashboard{% endblock %}
-{% block page_title %}Hello{% endblock %}
+{% block page_title %}Hello{% if user.first_name %}, {{ user.first_name }}{% endif %}{% endblock %}
 {% block page_subtitle %}Here is where your deletion requests stand.{% endblock %}
+{% block page_actions %}
+<span class="inline-flex items-center gap-2 text-xs font-medium text-muted" title="This page updates on its own">
+  <span class="live-dot" aria-hidden="true"></span> Live
+</span>
+{% endblock %}
 
 {% block content %}
-<section class="card corner-brackets flex flex-col items-center px-6 py-14 text-center">
-  <span class="mb-4 grid h-12 w-12 place-items-center rounded-full bg-brand-soft text-brand">
-    {% include "components/icon.html" with name="inbox" class="h-6 w-6" %}
-  </span>
-  <h2 class="text-h3">No deletion request yet</h2>
-  <p class="mt-2 max-w-md text-sm text-muted">
-    When someone asks to have their data deleted, the request appears here on its own, with the
-    time left to answer.
-  </p>
-</section>
+<div id="board"
+     hx-get="{% url 'dashboard:board' %}"
+     hx-trigger="every 3s [document.visibilityState === 'visible']"
+     hx-swap="innerHTML">
+  {% include "dashboard/_board.html" %}
+</div>
 {% endblock %}

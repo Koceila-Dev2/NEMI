@@ -22,13 +22,15 @@ docker run --rm -p 8000:8000 -e SECRET_KEY=local -e DATABASE_URL=sqlite:////tmp/
 | Setting | Value |
 | --- | --- |
 | Source | GitHub repository `Koceila-Dev2/NEMI`, once its owner has installed the Railway GitHub app on it. Until then, the command line (below) |
-| Branch | `integration` until the code freeze, then `main` |
+| Branch | What is live: see below. Once Railway reads the repository: `integration` until the code freeze, then `main` |
 | Builder | Dockerfile (found automatically) |
 | Region | EU West (Amsterdam): the app and its data stay in the EU, next to `nemi-app` (eu-west-1) |
 | Healthcheck path | `/healthz` |
 | Replicas | 1 |
 | Serverless (sleep when idle) | Off, so the first request of the demo does not wait for a cold start |
 | Public networking | Generate a `*.up.railway.app` domain |
+
+Keep **one replica**. The container runs `migrate` each time it starts (`Dockerfile`), and two replicas starting together would run the same migrations at the same time. Before adding replicas, move `migrate` to a release step (Railway's pre-deploy command) and take it out of the start command.
 
 ## Deploy from the command line
 
@@ -43,6 +45,8 @@ railway up -p <project-id> -e production -s NEMI --ci
 ```
 
 `--ci` streams the build logs and returns once the healthcheck has passed. Run it from inside the folder: `railway up .` fails with `prefix not found`.
+
+**Which branch is live.** Deploy a reviewed branch: `integration` (then `main` after the freeze) whenever it holds the work to show, and replace `frontend` above with it. Until #55 is merged, the live URL runs `frontend`, whose pages already passed review on that PR. A branch that adds a migration is never deployed before its review: the container migrates `nemi-app` as it starts, and that database is shared by every deploy.
 
 ## Variables
 
@@ -70,4 +74,4 @@ Secrets are pasted by a team member into the service's Variables tab, never comm
 ## Before the demo
 
 - Open the URL 5 minutes before going on stage.
-- A deploy restarts the app: freeze the branch Railway watches before the demo.
+- A deploy restarts the app: freeze the branch that is live before the demo, and deploy `main` (tag `v1-demo`) for it.

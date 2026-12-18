@@ -23,7 +23,7 @@ Blocks: page_title, page_subtitle, page_actions, content (or page_header to repl
         <p class="truncate text-sm font-medium text-white/90">{{ user.get_full_name|default:user.get_username }}</p>
         {% url "logout" as logout_url %}
         {% if logout_url %}
-        <form method="post" action="{{ logout_url }}">
+        <form method="post" action="{{ logout_url }}" hx-boost="false">
           {% csrf_token %}
           <button type="submit" class="rounded-lg p-1.5 text-white/60 transition hover:bg-white/10 hover:text-white" title="Sign out" aria-label="Sign out">
             {% include "components/icon.html" with name="log-out" class="h-4 w-4" %}

@@ -15,6 +15,7 @@
   <script src="{% static 'js/vendor/htmx.min.js' %}" defer></script>
   <script src="{% static 'js/nemi.js' %}" defer></script>
   {% block head %}{% endblock %}
+  {% block extra_head %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}" hx-boost="true" hx-indicator="#progress" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
   <div id="progress" class="progress-bar" aria-hidden="true"></div>

@@ -140,13 +140,15 @@ N8N_WEBHOOK_BASE_URL = env("N8N_WEBHOOK_BASE_URL", default="")
 # without the dashboard. Keep it off in production and during the demo.
 INTERNAL_API_ALLOW_DPO_TRANSITIONS = env.bool("INTERNAL_API_ALLOW_DPO_TRANSITIONS", default=False)
 
+# Railway's healthcheck calls /healthz over plain HTTP: never redirect it to HTTPS.
+SECURE_REDIRECT_EXEMPT = [r"^healthz$"]
+
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     # HTTPS only, except for the platform's healthchecks, which come over plain HTTP.
     SECURE_SSL_REDIRECT = True
-    SECURE_REDIRECT_EXEMPT = [r"^healthz$"]
     SECURE_HSTS_SECONDS = 3600
 
 LOGGING = {
