@@ -9,16 +9,20 @@ These are inactive n8n drafts for review. Import JSON files individually. They c
 | 02 | Approved erasure callback, source checks, evidence and confirmation. Deletion disabled |
 | 03 | Refusal callback and email after checking the recorded decision |
 | 04 | Deadline alerts. Both officer email addresses are required before reserving alerts |
-| 05 and 06 | Separate Slack demo using Mistral, Gmail, Postgres and Airtable. Do not run alongside 01 on the same inbox |
-| 07 | Export evidence from the separate demo schema by message ID |
 
 ## Django setup
 
 - Follow [the API contract](../docs/api.md). Replace django.example.com with the Django host in 01 through 04. Intake sends organization_slug demo-shop and channel email.
 - Configure Django HTTP nodes with a dedicated credential sending Authorization as Bearer followed by the N8N_SERVICE_TOKEN value. Keep secrets in the n8n credential store. Use a separate header credential for Groq.
 - In Railway set N8N_WEBHOOK_BASE_URL to the n8n origin without a trailing slash. Webhooks 02 and 03 require Header Auth with X-NEMI-Token matching DJANGO_TO_N8N_TOKEN. Production paths are POST /webhook/execute-deletion and POST /webhook/send-refusal. An immediate webhook response only acknowledges receipt.
-- Replace all SET_ placeholders for the chosen flow. For the Slack demo, link 05 to 06 and restrict 06 to calls from 05. Use an isolated demo database. Configure the two recipients in 04.
+- Configure SET_AIRTABLE_BASE_ID, SET_AIRTABLE_TABLE_ID and both addresses in 04. Keep older standalone prototypes inactive.
 - Keep deletion disabled. Verify the decision, thread, account ownership, approved source IDs, retries, evidence and mail reservations against staging before enabling writes. A different target address requires manual verification. Do not enable erasure for such cases without binding the verified target to the recorded decision.
+
+## Optional Slack approval
+
+01 calls POST /api/internal/requests/{id}/slack/ with an empty JSON object for pending_validation and needs_review. Use the same Django service credential on the new HTTP node. A failure leaves the request available in the dashboard. This call registers a private card and cannot approve a request.
+
+Requires the companion Django change in [PR #59](https://github.com/Koceila-Dev2/NEMI/pull/59), migration, Slack app and sync worker. Only the mapped DPO can confirm an eligible erasure. Review cases stay on the site. Dashboard and Slack approvals use dsr.decisions.approve and the same 02 webhook. Django updates the original message when the status changes. No Slack credentials are needed in n8n. Check the Django deployment guide in docs/slack-approval.md.
 
 ## AI and data handling
 
