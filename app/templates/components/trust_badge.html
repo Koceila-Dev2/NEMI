@@ -5,10 +5,14 @@ The promises of the product, shown on every page. Each one must stay true:
 - no training on your data: NEMI never fine-tunes, and the model provider (Groq) states it does
   not train on customer data.
 Where the provider runs the model is not guaranteed to be in the EU: the badge does not say
-"EU-hosted" for that reason, and the tooltip says it.
+"EU-hosted" for that reason, and the tooltip says it. The same sentence is in the page for
+screen readers and keyboard users, who do not get the tooltip.
 Usage: {% include "components/trust_badge.html" with dark=True %}
 {% endcomment %}
-<span class="inline-flex items-start gap-1.5 px-3 py-1.5 text-xs font-medium {% if dark %}rounded-lg bg-white/5 text-white/70 ring-1 ring-inset ring-white/10{% else %}rounded-full bg-white/80 text-muted ring-1 ring-inset ring-line{% endif %}" title="NEMI's database and app run in the EU. Requests are classified by GPT-OSS 120B, an open-weight model, through Groq, which states that it does not train on customer data. Where Groq runs the model is not guaranteed to be in the EU.">
+{% with explanation="NEMI's database and app run in the EU. Requests are classified by GPT-OSS 120B, an open-weight model, through Groq, which states that it does not train on customer data. Where Groq runs the model is not guaranteed to be in the EU." %}
+<span class="inline-flex items-start gap-1.5 px-3 py-1.5 text-xs font-medium {% if dark %}rounded-lg bg-white/5 text-white/70 ring-1 ring-inset ring-white/10{% else %}rounded-full bg-white/80 text-muted ring-1 ring-inset ring-line{% endif %}" title="{{ explanation }}">
   {% include "components/icon.html" with name="shield" class="mt-px h-3.5 w-3.5 text-brand" %}
   <span><span class="whitespace-nowrap">Open-weight AI ·</span> <span class="whitespace-nowrap">Data stored in the EU ·</span> <span class="whitespace-nowrap">No training on your data</span></span>
+  <span class="sr-only">{{ explanation }}</span>
 </span>
+{% endwith %}
