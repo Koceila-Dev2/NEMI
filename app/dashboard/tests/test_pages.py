@@ -106,6 +106,8 @@ def test_dashboard_refresh_is_quiet(dpo_client) -> None:
 
     assert 'hx-swap="innerHTML transition:false"' in html
     assert 'hx-indicator="this"' in html
+    # The links inside the board must not inherit the refresh settings.
+    assert 'hx-disinherit="hx-select hx-swap hx-indicator"' in html
 
 
 def test_empty_dashboard(dpo_client) -> None:
@@ -184,6 +186,8 @@ def test_approve_sends_one_execution_webhook(dpo_client, demo_shop, webhooks, de
     assert "Deleting in the connected tools" in html
     assert 'hx-select="#detail"' in html  # the page follows the deletion on its own
     assert 'hx-swap="outerHTML transition:false"' in html  # quietly: no page transition
+    # The "Dashboard" breadcrumb must not inherit hx-select="#detail", or it lands on a blank page.
+    assert 'hx-disinherit="hx-select hx-swap hx-indicator"' in html
 
 
 def test_reject_needs_a_reason(dpo_client, demo_shop, webhooks, decide) -> None:
