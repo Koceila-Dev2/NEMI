@@ -543,6 +543,78 @@
         "method": "GET"
       },
       "onError": "continueErrorOutput"
+    },
+    {
+      "name": "Slack review status?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2900,
+        -340
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ ['pending_validation','needs_review'].includes($json.status) && Number.isSafeInteger($(\"Register once\").item.json.request_id) && $(\"Register once\").item.json.request_id > 0 }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Register private DPO card in Django",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        3140,
+        -340
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($(\"Configure Django and tenant\").item.json.api + 'requests/'+$(\"Register once\").item.json.request_id+'/slack/') }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "{}",
+        "options": {
+          "timeout": 5000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000
+    },
+    {
+      "name": "Review remains available on site",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        3380,
+        -340
+      ],
+      "parameters": {}
     }
   ],
   "connections": {
@@ -609,6 +681,11 @@
         [
           {
             "node": "Acknowledge classified erasure?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Slack review status?",
             "type": "main",
             "index": 0
           }
@@ -831,6 +908,29 @@
         [
           {
             "node": "Stop and flag integration failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slack review status?": {
+      "main": [
+        [
+          {
+            "node": "Register private DPO card in Django",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Register private DPO card in Django": {
+      "main": [
+        null,
+        [
+          {
+            "node": "Review remains available on site",
             "type": "main",
             "index": 0
           }
