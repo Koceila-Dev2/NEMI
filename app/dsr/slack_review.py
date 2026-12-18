@@ -7,14 +7,17 @@ import os
 import re
 import time
 from datetime import timedelta
+from typing import Any
 from urllib.request import Request, urlopen
 
+from django.contrib.auth.models import AbstractBaseUser
 from django.db import transaction
-from django.http import HttpResponse
+from django.http import HttpRequest, HttpResponse
 from django.urls import path
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
+from rest_framework.request import Request as APIRequest
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -24,11 +27,14 @@ from dsr.models import DeletionRequest, RequestType, SlackReview, Status
 from dsr.routing import needs_info, needs_review
 from organizations.models import Membership
 
+Config = dict[str, str]
+
 ACTION = "nemi_approve_erasure"
 REVIEW = {Status.PENDING_VALIDATION, Status.NEEDS_REVIEW}
 
 
-def config():
+def config() -> Config | None:
+    """Load the Slack identity binding or disable the integration if incomplete."""
     keys = ("ORG", "DPO_ID", "USER", "TEAM", "APP", "ORIGIN", "SIGNING_SECRET", "BOT_TOKEN")
     c = {key: os.getenv("NEMI_SLACK_" + key, "").strip() for key in keys}
     if not all(c.values()) or not re.fullmatch(r"https://[A-Za-z0-9.-]+", c["ORIGIN"]):
@@ -39,7 +45,8 @@ def config():
     return c
 
 
-def dpo(row, c):
+def dpo(row: DeletionRequest, c: Config) -> AbstractBaseUser | None:
+    """Resolve the active DPO for this request and workspace configuration."""
     m = (
         Membership.objects.select_related("user")
         .filter(
@@ -54,7 +61,8 @@ def dpo(row, c):
     return m.user if m else None
 
 
-def eligible(row):
+def eligible(row: DeletionRequest) -> bool:
+    """Allow Slack approval only for unambiguous erasure requests awaiting validation."""
     return (
         row.status == Status.PENDING_VALIDATION
         and row.ai_type == RequestType.ERASURE
@@ -69,7 +77,8 @@ class RegisterReview(APIView):
     authentication_classes = [ServiceTokenAuthentication]
     permission_classes = [IsServiceClient]
 
-    def post(self, request, pk):
+    def post(self, request: APIRequest, pk: int) -> Response:
+        """Register at most one card for a request without changing its status."""
         c = config()
         if not c:
             return Response({"enabled": False})
@@ -81,7 +90,8 @@ class RegisterReview(APIView):
         return Response({"status": row.status})
 
 
-def signed(request, c):
+def signed(request: HttpRequest, c: Config) -> bool:
+    """Verify the Slack signature and reject stale requests."""
     ts = request.headers.get("X-Slack-Request-Timestamp", "")
     if not re.fullmatch("[0-9]{10}", ts) or abs(time.time() - int(ts)) > 300:
         return False
@@ -93,7 +103,7 @@ def signed(request, c):
 
 @csrf_exempt
 @require_POST
-def actions(request):
+def actions(request: HttpRequest) -> HttpResponse:
     """Acknowledge Slack promptly. No network calls in the interaction handler."""
     c = config()
     if not c or not signed(request, c):
@@ -133,7 +143,8 @@ def actions(request):
 
 
 @transaction.atomic
-def consume(pk, c):
+def consume(pk: int, c: Config) -> None:
+    """Lock the request and apply a fresh Slack decision through the DPO service."""
     row = DeletionRequest.objects.select_for_update().get(pk=pk)
     card = SlackReview.objects.select_for_update().get(pk=pk, binding=c["binding"])
     if not card.queued_at:
@@ -147,12 +158,13 @@ def consume(pk, c):
     card.save(update_fields=["queued_at", "approved_at"])
 
 
-def message(row, c):
+def message(row: DeletionRequest, c: Config) -> dict[str, Any]:
+    """Build the private card without exposing the identity of the requester."""
     text = f"<{c['ORIGIN']}/requests/{row.pk}/|#{row.pk}> {row.status}"
     blocks = [{"type": "section", "text": {"type": "mrkdwn", "text": text}}]
     if eligible(row):
 
-        def plain(label):
+        def plain(label: str) -> dict[str, str]:
             return {"type": "plain_text", "text": label}
 
         blocks.append(
@@ -164,14 +176,14 @@ def message(row, c):
                         "action_id": ACTION,
                         "style": "danger",
                         "value": str(row.pk),
-                        "text": plain("Approuver la suppression"),
+                        "text": plain("Approve erasure"),
                         "confirm": {
-                            "title": plain(f"Demande #{row.pk}"),
+                            "title": plain(f"Request #{row.pk}"),
                             "text": plain(
-                                "J’ai vérifié le dossier et j’autorise la suppression définitive."
+                                "I have checked this request and authorize its permanent erasure."
                             ),
-                            "confirm": plain("Approuver"),
-                            "deny": plain("Annuler"),
+                            "confirm": plain("Approve"),
+                            "deny": plain("Cancel"),
                             "style": "danger",
                         },
                     }
@@ -181,7 +193,8 @@ def message(row, c):
     return {"text": text, "blocks": blocks, "unfurl_links": False, "unfurl_media": False}
 
 
-def slack(method, body, c):
+def slack(method: str, body: dict[str, Any], c: Config) -> dict[str, Any]:
+    """Call the Slack Web API without logging the response body."""
     req = Request(
         "https://slack.com/api/" + method,
         data=json.dumps(body).encode(),
@@ -197,7 +210,8 @@ def slack(method, body, c):
     return result
 
 
-def sync(pk, c):
+def sync(pk: int, c: Config) -> None:
+    """Process any queued decision and reconcile the original DM with Django."""
     card = SlackReview.objects.select_related("request").get(pk=pk, binding=c["binding"])
     if card.queued_at:
         consume(pk, c)
