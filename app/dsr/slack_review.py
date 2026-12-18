@@ -1,0 +1,223 @@
+"""One private Slack card per request. Django owns approvals and execution."""
+
+import hashlib
+import hmac
+import json
+import os
+import re
+import time
+from datetime import timedelta
+from urllib.request import Request, urlopen
+
+from django.db import transaction
+from django.http import HttpResponse
+from django.urls import path
+from django.utils import timezone
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from api.authentication import IsServiceClient, ServiceTokenAuthentication
+from dsr import decisions
+from dsr.models import DeletionRequest, RequestType, SlackReview, Status
+from dsr.routing import needs_info, needs_review
+from organizations.models import Membership
+
+ACTION = "nemi_approve_erasure"
+REVIEW = {Status.PENDING_VALIDATION, Status.NEEDS_REVIEW}
+
+
+def config():
+    keys = ("ORG", "DPO_ID", "USER", "TEAM", "APP", "ORIGIN", "SIGNING_SECRET", "BOT_TOKEN")
+    c = {key: os.getenv("NEMI_SLACK_" + key, "").strip() for key in keys}
+    if not all(c.values()) or not re.fullmatch(r"https://[A-Za-z0-9.-]+", c["ORIGIN"]):
+        return None
+    if not c["DPO_ID"].isdigit() or not re.fullmatch("U[A-Z0-9]+", c["USER"]):
+        return None
+    c["binding"] = hashlib.sha256(json.dumps([c[k] for k in keys[:6]]).encode()).hexdigest()
+    return c
+
+
+def dpo(row, c):
+    m = (
+        Membership.objects.select_related("user")
+        .filter(
+            organization_id=row.organization_id,
+            organization__slug=c["ORG"],
+            user_id=c["DPO_ID"],
+            user__is_active=True,
+            role=Membership.Role.DPO,
+        )
+        .first()
+    )
+    return m.user if m else None
+
+
+def eligible(row):
+    return (
+        row.status == Status.PENDING_VALIDATION
+        and row.ai_type == RequestType.ERASURE
+        and not needs_review(row)
+        and bool(row.occurrences)
+        and all(r.get("error") is None for r in row.occurrences)
+        and not needs_info(row.occurrences)
+    )
+
+
+class RegisterReview(APIView):
+    authentication_classes = [ServiceTokenAuthentication]
+    permission_classes = [IsServiceClient]
+
+    def post(self, request, pk):
+        c = config()
+        if not c:
+            return Response({"enabled": False})
+        row = DeletionRequest.objects.filter(pk=pk, organization__slug=c["ORG"]).first()
+        if not row or not dpo(row, c):
+            return Response(status=404)
+        if row.status in REVIEW:
+            SlackReview.objects.get_or_create(request=row, defaults={"binding": c["binding"]})
+        return Response({"status": row.status})
+
+
+def signed(request, c):
+    ts = request.headers.get("X-Slack-Request-Timestamp", "")
+    if not re.fullmatch("[0-9]{10}", ts) or abs(time.time() - int(ts)) > 300:
+        return False
+    sig = request.headers.get("X-Slack-Signature", "")
+    raw = b"v0:" + ts.encode() + b":" + request.body
+    digest = hmac.new(c["SIGNING_SECRET"].encode(), raw, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(sig.encode(), ("v0=" + digest).encode())
+
+
+@csrf_exempt
+@require_POST
+def actions(request):
+    """Acknowledge Slack promptly. No network calls in the interaction handler."""
+    c = config()
+    if not c or not signed(request, c):
+        return HttpResponse(status=403)
+    try:
+        data = json.loads(request.POST["payload"])
+        (action,) = data["actions"]
+        value = action["value"]
+        channel = data["channel"]["id"]
+        ts = data["container"]["message_ts"]
+        if not (
+            data["type"] == "block_actions"
+            and action["action_id"] == ACTION
+            and action["type"] == "button"
+            and data["team"]["id"] == c["TEAM"]
+            and data["api_app_id"] == c["APP"]
+            and data["user"]["id"] == c["USER"]
+            and re.fullmatch(r"D[A-Z0-9]+", channel)
+            and re.fullmatch(r"[0-9]+[.][0-9]+", ts)
+            and re.fullmatch(r"[1-9][0-9]{0,17}", value)
+        ):
+            return HttpResponse(status=403)
+    except (ValueError, KeyError, TypeError):
+        return HttpResponse(status=400)
+    card = (
+        SlackReview.objects.select_related("request")
+        .filter(pk=int(value), message_ts=ts, channel=channel, binding=c["binding"])
+        .first()
+    )
+    if not card or not dpo(card.request, c):
+        return HttpResponse(status=403)
+    if eligible(card.request):
+        SlackReview.objects.filter(pk=card.pk, queued_at=None, approved_at=None).update(
+            queued_at=timezone.now()
+        )
+    return HttpResponse()
+
+
+@transaction.atomic
+def consume(pk, c):
+    row = DeletionRequest.objects.select_for_update().get(pk=pk)
+    card = SlackReview.objects.select_for_update().get(pk=pk, binding=c["binding"])
+    if not card.queued_at:
+        return
+    user = dpo(row, c)
+    if user and timezone.now() - card.queued_at < timedelta(seconds=60) and eligible(row):
+        decision = decisions.approve(row, user)
+        if decision.changed:
+            card.approved_at = timezone.now()
+    card.queued_at = None
+    card.save(update_fields=["queued_at", "approved_at"])
+
+
+def message(row, c):
+    text = f"<{c['ORIGIN']}/requests/{row.pk}/|#{row.pk}> {row.status}"
+    blocks = [{"type": "section", "text": {"type": "mrkdwn", "text": text}}]
+    if eligible(row):
+
+        def plain(label):
+            return {"type": "plain_text", "text": label}
+
+        blocks.append(
+            {
+                "type": "actions",
+                "elements": [
+                    {
+                        "type": "button",
+                        "action_id": ACTION,
+                        "style": "danger",
+                        "value": str(row.pk),
+                        "text": plain("Approuver la suppression"),
+                        "confirm": {
+                            "title": plain(f"Demande #{row.pk}"),
+                            "text": plain(
+                                "J’ai vérifié le dossier et j’autorise la suppression définitive."
+                            ),
+                            "confirm": plain("Approuver"),
+                            "deny": plain("Annuler"),
+                            "style": "danger",
+                        },
+                    }
+                ],
+            }
+        )
+    return {"text": text, "blocks": blocks, "unfurl_links": False, "unfurl_media": False}
+
+
+def slack(method, body, c):
+    req = Request(
+        "https://slack.com/api/" + method,
+        data=json.dumps(body).encode(),
+        headers={
+            "Authorization": "Bearer " + c["BOT_TOKEN"],
+            "Content-Type": "application/json; charset=utf-8",
+        },
+    )
+    with urlopen(req, timeout=5) as response:
+        result = json.load(response)
+    if not result.get("ok"):
+        raise RuntimeError("Slack delivery failed")
+    return result
+
+
+def sync(pk, c):
+    card = SlackReview.objects.select_related("request").get(pk=pk, binding=c["binding"])
+    if card.queued_at:
+        consume(pk, c)
+        card = SlackReview.objects.select_related("request").get(pk=pk)
+    row = card.request
+    if card.shown == row.status:
+        return
+    if not card.message_ts and (row.status not in REVIEW or not dpo(row, c)):
+        return
+    payload = message(row, c)
+    if card.message_ts:
+        slack("chat.update", dict(payload, channel=card.channel, ts=card.message_ts), c)
+    else:
+        result = slack("chat.postMessage", dict(payload, channel=c["USER"]), c)
+        card.channel, card.message_ts = result["channel"], result["ts"]
+    card.shown = row.status
+    card.save(update_fields=["channel", "message_ts", "shown"])
+
+
+urlpatterns = [
+    path("api/internal/requests/<int:pk>/slack/", RegisterReview.as_view()),
+    path("slack/actions/", actions),
+]
