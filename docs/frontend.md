@@ -28,7 +28,7 @@ The DPO pages are Django templates with [htmx](https://htmx.org) and Tailwind CS
 | `/tools/` | Connected tools (J9) | Gmail, Supabase and Airtable with where their secret is kept (its name only); a DPO or an admin turns each one on or off and picks real or simulated mode (POST `/tools/<id>/`, a viewer gets a 403). The next tools show as "Coming soon" |
 | `/registry/` | Proofs and register (J14) | Every closed request: outcome, turnaround, email fingerprint, certificate. Counters (J16): answered, share within the deadline, time saved (estimate, 36 min per request) |
 | `/registry/export.csv` | Register export (J15) | The register as CSV for an audit: hashes, dates, outcome and certificate links, no personal data in clear |
-| `/certificates/<token>/` | Erasure certificate (J13) | Public, no login: the link of the confirmation email (`proofs.services.CERTIFICATE_PATH`). What was deleted where, the fingerprints, the certificate's SHA-256 checked again. `certificate.json` next to it serves the canonical JSON whose SHA-256 is that fingerprint |
+| `/certificates/<token>/` | Erasure certificate (J13) | Public, no login: the link of the confirmation email (`proofs.services.certificate_path()`). What was deleted where, the fingerprints, the certificate's SHA-256 checked again. `certificate.json` next to it serves the canonical JSON whose SHA-256 is that fingerprint |
 
 Every query goes through `for_user()` (see `docs/isolation.md`). Lists show emails masked (`c***@example.com`); a closed request shows "Anonymized". Approving needs a second click in a confirmation dialog, and the decision services ignore a second click anyway: n8n gets one webhook per decision.
 
