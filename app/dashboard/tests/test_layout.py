@@ -21,6 +21,14 @@ def test_dashboard_uses_the_app_layout(dpo_client) -> None:
     assert "css/nemi.css" in html
 
 
+def test_trust_badge_explains_itself_without_the_tooltip(dpo_client) -> None:
+    """Screen readers and keyboard users do not get `title`: the sentence is also in the page."""
+    html = dpo_client.get("/").content.decode()
+
+    assert '<span class="sr-only">' in html
+    assert "Where Groq runs the model is not guaranteed to be in the EU." in html
+
+
 def test_assets_are_self_hosted(dpo_client) -> None:
     """No font or script from a third party: visitors' IP addresses stay with us."""
     html = dpo_client.get("/").content.decode()
