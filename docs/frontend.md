@@ -82,7 +82,7 @@ Type is Inter, self-hosted: `text-h1` (32/40, extra bold), `text-h2` (24/32), `t
 | `.table-wrap` + `.table` | Tables |
 | `components/logo.html` | The fading N: `{% include "components/logo.html" with size=28 wordmark=True dark=True %}` |
 | `components/icon.html` | `{% include "components/icon.html" with name="plug" %}` |
-| `components/trust_badge.html` | "Open-weight AI · EU-hosted · zero training", on every page |
+| `components/trust_badge.html` | "Open-weight AI · Data stored in the EU · No training on your data", on every page. Its tooltip says what each promise covers: the model runs at Groq, whose location is not guaranteed to be in the EU, so the badge never says "EU-hosted" |
 
 A page extends a layout and fills its blocks:
 

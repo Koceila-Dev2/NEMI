@@ -13,10 +13,20 @@ def test_dashboard_uses_the_app_layout(dpo_client) -> None:
     assert response.status_code == 200
     html = response.content.decode()
     assert 'aria-current="page"' in html
-    for promise in ("Open-weight AI", "EU-hosted", "zero training"):
+    for promise in ("Open-weight AI", "Data stored in the EU", "No training on your data"):
         assert promise in html
+    # Where the model provider runs is not guaranteed: the site never claims EU hosting for it.
+    assert "EU-hosted" not in html and "zero training" not in html
     assert 'hx-boost="true"' in html
     assert "css/nemi.css" in html
+
+
+def test_trust_badge_explains_itself_without_the_tooltip(dpo_client) -> None:
+    """Screen readers and keyboard users do not get `title`: the sentence is also in the page."""
+    html = dpo_client.get("/").content.decode()
+
+    assert '<span class="sr-only">' in html
+    assert "Where Groq runs the model is not guaranteed to be in the EU." in html
 
 
 def test_assets_are_self_hosted(dpo_client) -> None:
