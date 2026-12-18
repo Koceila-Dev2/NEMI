@@ -1,5 +1,7 @@
 # NEMI
 
+[![CI](https://github.com/Koceila-Dev2/NEMI/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Koceila-Dev2/NEMI/actions/workflows/ci.yml)
+
 NEMI handles GDPR erasure requests (Article 17) end to end for small B2C companies without a
 technical team: it qualifies the request, finds the person in the company's tools, waits for the
 DPO's approval, deletes, checks that nothing is left, and stores a timestamped proof.
@@ -70,3 +72,7 @@ Tests run on a throwaway SQLite database, so they never touch Supabase and need 
 Set `TEST_DATABASE_URL` to run them against Postgres instead.
 
 Run `uv run ruff format .` to format the code before committing.
+
+The [CI workflow](.github/workflows/ci.yml) runs the same three commands on every push and on every
+pull request into `integration` or `main`. Its tests use a throwaway Postgres service, so the
+row-lock and Supabase connector tests run there too. It also checks that the Docker image builds.
