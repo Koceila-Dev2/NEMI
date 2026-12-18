@@ -30,6 +30,8 @@ from organizations.models import Membership
 Config = dict[str, str]
 
 ACTION = "nemi_approve_erasure"
+# Fixed reason emitted by the n8n intake guard, never displayed verbatim.
+ADDRESS_MISMATCH = "Different address: ownership check required"
 REVIEW = {Status.PENDING_VALIDATION, Status.NEEDS_REVIEW}
 
 
@@ -66,6 +68,7 @@ def eligible(row: DeletionRequest) -> bool:
     return (
         row.status == Status.PENDING_VALIDATION
         and row.ai_type == RequestType.ERASURE
+        and row.ai_reason != ADDRESS_MISMATCH
         and not needs_review(row)
         and bool(row.occurrences)
         and all(r.get("error") is None for r in row.occurrences)
@@ -158,11 +161,56 @@ def consume(pk: int, c: Config) -> None:
     card.save(update_fields=["queued_at", "approved_at"])
 
 
+def _card_copy(row: DeletionRequest, actionable: bool) -> tuple[str, str]:
+    """Use fixed copy only. Never interpolate a model explanation or message."""
+    if row.status in REVIEW and not actionable:
+        if row.ai_reason == ADDRESS_MISMATCH:
+            return (
+                "Human review required · Address mismatch",
+                "The sender’s email differs from the address in the erasure request.\n"
+                "\n*DPO next step*\nVerify the target account and the sender’s authority "
+                "before proceeding. Approval is disabled in Slack.",
+            )
+        if row.ai_injection_suspected:
+            reason = "The message may contain instructions intended to bypass safeguards."
+        elif row.ai_third_party:
+            reason = "The sender may be acting for someone else. Verify their authority."
+        elif row.ai_type == RequestType.OTHER_RIGHT:
+            reason = "The person may be exercising a different privacy right."
+        else:
+            reason = "The request or account match needs a manual check."
+        return "Human review required", f"{reason}\nReview in NEMI. Slack approval is disabled."
+    if actionable:
+        count = sum(item["found"] for item in row.occurrences)
+        noun = "record" if count == 1 else "records"
+        return (
+            "Your approval is required",
+            f"{count} matching {noun}. Check the request and matches in NEMI.\n"
+            "Nothing is deleted until you approve. To refuse, give a reason in NEMI.",
+        )
+    return {
+        Status.APPROVED: ("Approved", "Deletion authorized. Awaiting verification."),
+        Status.DELETED: ("Deletion recorded", "Preparing the proof of erasure."),
+        Status.PROOF_STORED: ("Proof stored", "Awaiting closure."),
+        Status.REJECTED: ("Refused", "The decision is recorded in NEMI."),
+        Status.CLOSED: ("Request closed", "See the outcome in the register."),
+        Status.ERROR: ("Action required", "Processing failed. Check the timeline in NEMI."),
+        Status.NEEDS_INFO: ("More information needed", "Waiting for clarification."),
+        Status.NOT_APPLICABLE: ("Out of scope", "No erasure action required."),
+    }.get(row.status, ("Processing", "Follow progress in NEMI."))
+
+
 def message(row: DeletionRequest, c: Config) -> dict[str, Any]:
     """Build the private card without exposing the identity of the requester."""
-    text = f"<{c['ORIGIN']}/requests/{row.pk}/|#{row.pk}> {row.status}"
+    actionable = eligible(row)
+    title, detail = _card_copy(row, actionable)
+    link = f"<{c['ORIGIN']}/requests/{row.pk}/|Open request #{row.pk} in NEMI>"
+    due = ""
+    if row.status in REVIEW and row.due_at:
+        due = f"  ·  Due {timezone.localdate(row.due_at):%d %b %Y}"
+    text = f"*{title}*\n{detail}\n\n{link}{due}"
     blocks = [{"type": "section", "text": {"type": "mrkdwn", "text": text}}]
-    if eligible(row):
+    if actionable:
 
         def plain(label: str) -> dict[str, str]:
             return {"type": "plain_text", "text": label}
