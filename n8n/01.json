@@ -21,7 +21,7 @@
         "simple": false,
         "maxResults": 50,
         "filters": {
-          "q": "in:inbox -from:me -in:spam -in:trash"
+          "q": "in:inbox -from:me -in:spam -in:trash -from:mailer-daemon -from:postmaster"
         },
         "options": {}
       }
