@@ -1,0 +1,68 @@
+{% extends "layouts/public.html" %}
+{% load nemi_ui %}
+{% comment %}
+Public erasure certificate (J13). Opened from the confirmation email: no login, no personal
+data, only what was deleted where, when, and the fingerprints that prove it.
+{% endcomment %}
+{% block title %}Erasure certificate{% endblock %}
+{% block extra_head %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block width %}max-w-3xl{% endblock %}
+
+{% block content %}
+<article class="card corner-brackets fade-in p-6 sm:p-8">
+  <header class="flex flex-wrap items-start justify-between gap-4">
+    <div>
+      <p class="eyebrow">Certificate of erasure · GDPR article 17</p>
+      <h1 class="mt-2 text-h2">Personal data deleted</h1>
+      <p class="mt-1 text-sm text-muted">
+        At the request of the person concerned, {{ dsr.organization.name }} deleted their data
+        from every connected tool on {{ certificate.deleted_at|parse_iso|date:"F j, Y \a\t H:i" }}.
+      </p>
+    </div>
+    {% if verified %}
+    <span class="badge bg-success-soft text-success">Fingerprint verified</span>
+    {% else %}
+    <span class="badge bg-danger-soft text-danger">Fingerprint mismatch</span>
+    {% endif %}
+  </header>
+
+  <dl class="mt-6 grid gap-4 text-sm sm:grid-cols-3">
+    <div><dt class="text-xs text-muted">Request</dt><dd class="mt-0.5 font-medium text-ink">#{{ dsr.pk }}, received {{ dsr.received_at|date:"F j, Y" }}</dd></div>
+    <div><dt class="text-xs text-muted">Data deleted</dt><dd class="mt-0.5 font-medium text-ink">{{ certificate.deleted_at|parse_iso|date:"F j, Y, H:i" }}</dd></div>
+    <div><dt class="text-xs text-muted">Answer sent</dt><dd class="mt-0.5 font-medium text-ink">{% if closed_at %}{{ closed_at|date:"F j, Y, H:i" }}{% else %}Being sent{% endif %}</dd></div>
+  </dl>
+
+  <h2 class="section-title mt-8 mb-3">Where the data was deleted</h2>
+  <div class="table-wrap overflow-x-auto">
+    <table class="table">
+      <thead><tr><th>Tool</th><th>Data</th><th>Found</th><th>Deleted</th><th>Left</th><th>Answer fingerprint</th></tr></thead>
+      <tbody>
+        {% for proof in proofs %}
+        <tr>
+          <td class="font-medium text-ink">{{ proof.system|system_label }}</td>
+          <td>{{ proof.object|object_label }}</td>
+          <td>{{ proof.found }}</td>
+          <td>{{ proof.deleted }}</td>
+          <td>{% if proof.remaining == 0 %}<span class="text-success">0</span>{% else %}<span class="text-danger">{{ proof.remaining }}</span>{% endif %}</td>
+          <td><code class="font-mono text-xs" title="{{ proof.response_sha256 }}">{{ proof.response_sha256|slice:":12" }}…</code></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <section class="mt-8 rounded-lg border border-line bg-line-soft p-4">
+    <h2 class="text-sm font-semibold text-ink">Certificate fingerprint (SHA-256)</h2>
+    <p class="mt-2 break-all font-mono text-sm text-ink" id="certificate-sha256">{{ sha256 }}</p>
+    <p class="mt-3 text-xs text-muted">
+      {% if verified %}This certificate matches the fingerprint recorded in the register when the data was deleted.{% else %}This certificate no longer matches the fingerprint recorded when the data was deleted. Contact {{ dsr.organization.name }}.{% endif %}
+      Anyone can check it: the SHA-256 of <a href="{% url 'dashboard:certificate-json' dsr.certificate_token %}">the certificate's JSON</a> is this fingerprint.
+    </p>
+  </section>
+
+  <p class="mt-6 flex items-start gap-2 text-xs text-muted">
+    {% include "components/icon.html" with name="shield" class="mt-0.5 h-4 w-4" %}
+    <span>NEMI keeps no copy of the deleted data. Each tool's answer is kept only as a fingerprint: it proves what the tool answered without containing it. This page holds no personal data.</span>
+  </p>
+</article>
+{% endblock %}

@@ -1,0 +1,283 @@
+/*
+ * Source of app/static/css/nemi.css. Edit this file, then rebuild (docs/frontend.md).
+ */
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Inter, self-hosted: no request to a third-party font service. SIL Open Font License 1.1. */
+@font-face {
+  font-family: "Inter var";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../fonts/Inter-roman.latin.var.woff2") format("woff2");
+  unicode-range: U+0000-007F, U+00A0-0100, U+0131, U+0152-0154, U+02BB-02BD, U+02C6, U+02DA,
+    U+02DC, U+2000-200C, U+2010-2028, U+202F-2060, U+2074, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+FEFF;
+}
+@font-face {
+  font-family: "Inter var";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../fonts/Inter-roman.latin-ext.var.woff2") format("woff2");
+  unicode-range: U+0100-0149, U+014A-01C4, U+01C5-0250, U+0259, U+1E00-1F00, U+2020,
+    U+20A0-20AC, U+20AD-20C0, U+2113, U+2C7C, U+2C7F, U+A7FF;
+}
+
+@layer base {
+  /* The page background is painted before anything else: no white flash between pages. */
+  html {
+    @apply bg-canvas text-ink antialiased;
+    color-scheme: light;
+    font-feature-settings: "cv11", "ss01";
+    scrollbar-gutter: stable;
+  }
+  body {
+    @apply min-h-screen font-sans text-base;
+  }
+  :focus-visible {
+    @apply outline-none ring-2 ring-brand ring-offset-2 ring-offset-canvas;
+  }
+  a {
+    @apply text-action underline-offset-2 hover:underline;
+  }
+}
+
+@layer components {
+  /* Headings: very bold, night ink. */
+  .page-title {
+    @apply text-h1 text-ink;
+  }
+  .page-subtitle {
+    @apply mt-1 text-sm text-muted;
+  }
+  .section-title {
+    @apply text-base font-semibold text-ink;
+  }
+  .eyebrow {
+    @apply text-label uppercase text-muted;
+  }
+
+  .card {
+    @apply rounded-lg border border-line bg-white shadow-card;
+  }
+
+  /* Buttons: an action verb on each ("Approve deletion", never "OK"). */
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold no-underline
+      transition duration-150 ease-smooth hover:no-underline disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply btn bg-action text-white hover:bg-action-hover active:translate-y-px;
+  }
+  .btn-secondary {
+    @apply btn border border-line bg-white text-ink hover:border-muted/40 hover:bg-line-soft;
+  }
+  .btn-danger {
+    @apply btn bg-danger text-white hover:bg-danger/90 active:translate-y-px;
+  }
+  .btn-ghost {
+    @apply btn text-muted hover:bg-white/60 hover:text-ink;
+  }
+
+  /* Form fields */
+  .field-label {
+    @apply mb-1 block text-xs font-medium text-ink;
+  }
+  .field {
+    @apply block w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink placeholder:text-muted/70
+      transition duration-150 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20;
+  }
+
+  /* Badges: a status is never shown by color alone (dot + word). */
+  .badge {
+    @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium;
+  }
+  .badge::before {
+    content: "";
+    @apply h-1.5 w-1.5 rounded-full bg-current;
+  }
+
+  /* Confirmation dialogs (native <dialog>, opened by nemi.js). */
+  .dialog {
+    @apply m-auto w-[calc(100%-2rem)] max-w-md rounded-lg border border-line bg-white p-6 text-ink shadow-card;
+  }
+  .dialog::backdrop {
+    background: rgb(10 10 37 / 0.45);
+    backdrop-filter: blur(2px);
+  }
+
+  /* Tables */
+  .table-wrap {
+    @apply overflow-hidden rounded-lg border border-line;
+  }
+  .table {
+    @apply w-full text-left text-sm;
+  }
+  .table thead th {
+    @apply bg-line-soft px-4 py-2.5 text-xs font-medium text-ink;
+  }
+  .table tbody td {
+    @apply border-t border-line px-4 py-3 text-muted;
+  }
+
+  /* Sidebar navigation */
+  .nav-link {
+    @apply relative isolate flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-white/70 no-underline
+      transition-colors duration-150 hover:bg-white/5 hover:text-white hover:no-underline;
+  }
+  .nav-link[aria-current="page"] {
+    @apply text-white;
+  }
+  .nav-link .nav-pill {
+    @apply absolute inset-0 -z-10 rounded-lg bg-action;
+    view-transition-name: nav-active;
+  }
+  .nav-link[aria-disabled="true"] {
+    @apply pointer-events-none text-white/35;
+  }
+
+  /* Thin corner brackets, the decoration of the brand. */
+  .corner-brackets {
+    @apply relative;
+  }
+  .corner-brackets::before,
+  .corner-brackets::after {
+    content: "";
+    @apply pointer-events-none absolute h-5 w-5 border-brand/50;
+  }
+  .corner-brackets::before {
+    @apply -left-3 -top-3 border-l border-t;
+  }
+  .corner-brackets::after {
+    @apply -bottom-3 -right-3 border-b border-r;
+  }
+
+  /* Halftone dots fading from night ink to indigo. */
+  .halftone {
+    background-image: radial-gradient(circle, currentColor 1.2px, transparent 1.6px);
+    background-size: 12px 12px;
+    -webkit-mask-image: linear-gradient(135deg, transparent 15%, #000 85%);
+    mask-image: linear-gradient(135deg, transparent 15%, #000 85%);
+  }
+
+  /* Thin progress bar while htmx loads a page. Hidden for fast answers. */
+  .progress-bar {
+    @apply pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 origin-left scale-x-0 bg-gradient-to-r from-brand to-action opacity-0;
+  }
+  .htmx-request .progress-bar,
+  .htmx-request.progress-bar {
+    animation: progress 1.2s 150ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  }
+}
+
+@keyframes progress {
+  from {
+    opacity: 1;
+    transform: scaleX(0);
+  }
+  to {
+    opacity: 1;
+    transform: scaleX(0.85);
+  }
+}
+
+/*
+ * Page changes: htmx swaps the page in place (hx-boost) inside a View Transition, so the
+ * sidebar stays put, the active menu pill slides, and only the content fades. Full page loads
+ * (a redirect after sign-in, for example) use the same animation in browsers that support
+ * cross-document view transitions.
+ */
+@view-transition {
+  navigation: auto;
+}
+
+.app-sidebar {
+  view-transition-name: sidebar;
+}
+.app-main {
+  view-transition-name: main;
+}
+
+::view-transition-group(root),
+::view-transition-group(sidebar) {
+  animation-duration: 0s;
+}
+::view-transition-old(main) {
+  animation: 120ms ease-in both fade-out;
+}
+::view-transition-new(main) {
+  animation: 260ms cubic-bezier(0.2, 0.8, 0.2, 1) 40ms both rise-in;
+}
+::view-transition-group(nav-active) {
+  animation-duration: 280ms;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* Content that appears on its own (messages, rows added by polling). */
+.fade-in {
+  animation: rise-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* A request that just arrived on the dashboard: it rises in and glows for a moment. */
+@keyframes arrive {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+    background-color: theme("colors.brand.soft");
+  }
+  20% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+.row-new > td {
+  animation: arrive 2.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* "Live" dot of the dashboard, which refreshes itself. */
+@keyframes ping {
+  75%,
+  100% {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+}
+.live-dot {
+  @apply relative inline-flex h-2 w-2 rounded-full bg-success;
+}
+.live-dot::after {
+  content: "";
+  @apply absolute inset-0 rounded-full bg-success;
+  animation: ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  .fade-in,
+  .row-new > td,
+  .live-dot::after,
+  .htmx-request .progress-bar {
+    animation: none !important;
+  }
+}

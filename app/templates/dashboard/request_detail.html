@@ -1,0 +1,140 @@
+{% extends "layouts/app.html" %}
+{% load nemi_ui %}
+{% comment %}
+Detail of a request (J11): what the assistant understood, what NEMI found, the timeline and the
+original message. The decision card (J12) sits in the right column.
+{% endcomment %}
+{% block title %}Request #{{ dsr.pk }}{% endblock %}
+
+{% block page_header %}{% endblock %}
+
+{% block content %}
+{% comment %}While the request moves on its own (deletion running), the page refreshes itself;
+once it settles, the new content has no trigger and the refresh stops. The refresh is quiet: no
+page transition and no progress bar. hx-disinherit keeps these settings on the refresh only, so the
+breadcrumb and the other links inside navigate normally.{% endcomment %}
+<div id="detail"{% if moving %} hx-get="{{ request.path }}" hx-trigger="every 3s [document.visibilityState === 'visible']" hx-select="#detail" hx-swap="outerHTML transition:false" hx-indicator="this" hx-disinherit="hx-select hx-swap hx-indicator"{% endif %}>
+<nav class="mb-4 text-sm" aria-label="Breadcrumb">
+  <a href="{% url 'dashboard:home' %}" class="inline-flex items-center gap-1 text-muted hover:text-ink">
+    {% include "components/icon.html" with name="arrow-left" class="h-4 w-4" %} Dashboard
+  </a>
+</nav>
+<header class="mb-6 flex flex-wrap items-start justify-between gap-4">
+  <div>
+    <h1 class="page-title">
+      Request from {% if dsr.anonymized_at %}an anonymized person{% else %}{{ dsr.sender_email|mask_email }}{% endif %}
+    </h1>
+    <p class="page-subtitle">
+      Received on {{ dsr.received_at|date:"F j" }} by {{ dsr.get_channel_display|lower }}
+      · legal deadline {{ dsr.due_at|date:"F j" }}
+    </p>
+  </div>
+  <div class="flex items-center gap-2">{% request_badge dsr %}</div>
+</header>
+
+{% include "dashboard/_alerts.html" %}
+
+<div class="grid gap-6 lg:grid-cols-3">
+  <div class="space-y-6 lg:col-span-2">
+    <section class="card p-5">
+      <h2 class="section-title">What the person asks</h2>
+      {% if dsr.ai_summary %}
+      <p class="mt-2 text-sm text-ink">{{ dsr.ai_summary }}</p>
+      <p class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+        {% if dsr.ai_type %}<span>Read as: {{ dsr.get_ai_type_display|lower }}</span>{% endif %}
+        {% if dsr.ai_confidence is not None %}<span>Confidence {% widthratio dsr.ai_confidence 1 100 %}%</span>{% endif %}
+        <span>Summary by the open-weight assistant</span>
+      </p>
+      {% else %}
+      <p class="mt-2 text-sm text-muted">The assistant has not read this request yet.</p>
+      {% endif %}
+    </section>
+
+    <section class="card p-5">
+      <h2 class="section-title mb-4">What NEMI found</h2>
+      {% if found_rows %}
+      <div class="table-wrap overflow-x-auto">
+        <table class="table">
+          <thead><tr><th>Tool</th><th>Data</th><th>Found</th><th>{% if after_deletion %}After deletion{% else %}Planned action{% endif %}</th></tr></thead>
+          <tbody>
+            {% for row in found_rows %}
+            <tr>
+              <td class="font-medium text-ink">{{ row.system|system_label }}</td>
+              <td>{{ row.object|object_label }}</td>
+              <td>{{ row.found }}</td>
+              <td>
+                {% if row.remaining is not None %}
+                  {% if row.remaining == 0 %}<span class="text-success">Deleted · 0 left</span>{% else %}<span class="text-danger">{{ row.remaining }} left</span>{% endif %}
+                {% elif row.found %}Delete{% else %}<span class="text-muted">Nothing to delete</span>{% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="text-sm text-muted">NEMI has not searched the connected tools yet.</p>
+      {% endif %}
+    </section>
+
+    <section class="card p-5">
+      <h2 class="section-title mb-4">Timeline</h2>
+      <ol class="space-y-3">
+        {% for event in events %}
+        <li class="flex gap-3 text-sm">
+          <span class="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full {% if event.to_status == 'error' or event.to_status == 'rejected' %}bg-danger-soft text-danger{% else %}bg-success-soft text-success{% endif %}">
+            {% include "components/icon.html" with name="check" class="h-3 w-3" %}
+          </span>
+          <div>
+            <p class="text-ink">{{ event.to_status|event_text }}</p>
+            <p class="text-xs text-muted">
+              <time datetime="{{ event.created_at|date:'c' }}">{{ event.created_at|date:"M j, H:i" }}</time>
+              · {{ event.actor|actor_label }}{% if event.note and event.actor == "dpo" %} · {{ event.note }}{% endif %}
+            </p>
+          </div>
+        </li>
+        {% empty %}
+        <li class="text-sm text-muted">No event yet.</li>
+        {% endfor %}
+        {% if not dsr.is_final %}
+        <li class="flex gap-3 text-sm text-muted">
+          <span class="mt-0.5 h-5 w-5 shrink-0 rounded-full border-2 border-dashed border-line" aria-hidden="true"></span>
+          <p>{% if dsr.status == "pending_validation" %}Waiting for your approval{% elif dsr.status == "needs_review" %}Waiting for your review{% elif dsr.status == "needs_info" %}Waiting for the person's answer{% elif dsr.status == "error" %}Waiting for you to retry{% else %}In progress{% endif %}</p>
+        </li>
+        {% endif %}
+      </ol>
+    </section>
+  </div>
+
+  <aside class="space-y-6">
+    <section class="card p-5">
+      {% if dsr.status == "closed" and dsr.registry_entry %}
+      <h2 class="section-title">Answered</h2>
+      <p class="mt-2 text-sm text-ink">On {{ dsr.registry_entry.closed_at|date:"F j" }}, {% if dsr.registry_entry.days_to_close %}after {{ dsr.registry_entry.days_to_close }} day{{ dsr.registry_entry.days_to_close|pluralize }}{% else %}the same day{% endif %}.</p>
+      <p class="mt-2 text-xs text-muted">The legal deadline was {{ dsr.due_at|date:"F j, Y" }}.</p>
+      {% elif dsr.is_final %}
+      <h2 class="section-title">Closed</h2>
+      <p class="mt-2 text-sm text-muted">Not an erasure request: no deadline applies here.</p>
+      {% else %}
+      <h2 class="section-title">Time left</h2>
+      <p class="mt-2">{% deadline dsr %}</p>
+      <p class="mt-2 text-xs text-muted">The answer is due by {{ dsr.due_at|date:"F j, Y" }} (one month, GDPR article 12).</p>
+      {% endif %}
+    </section>
+
+    {% include "dashboard/_decision.html" %}
+
+    <section class="card p-5">
+      <h2 class="section-title">Original message</h2>
+      {% if dsr.anonymized_at %}
+      <p class="mt-2 text-sm text-muted">Deleted when the request was closed. Only hashes and counts are kept.</p>
+      {% else %}
+      <p class="mt-2 break-all text-xs text-muted">From {{ dsr.sender_email }}</p>
+      <div class="mt-3 max-h-64 overflow-y-auto whitespace-pre-line rounded-lg border border-line bg-line-soft p-3 text-sm text-ink">{{ dsr.raw_text|default:"(empty)" }}</div>
+      {% endif %}
+    </section>
+  </aside>
+</div>
+{% include "dashboard/_decision_dialogs.html" %}
+</div>
+{% endblock %}
