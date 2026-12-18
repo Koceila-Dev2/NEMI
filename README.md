@@ -25,12 +25,14 @@ Live: https://nemi-production-e1190edd.up.railway.app
 4. **Lookup.** NEMI searches the company's tools for the person: a Supabase database (customer
    profile, orders, newsletter) and an Airtable CRM (contacts).
 5. **Routing.** A clear request with exactly one identity record waits for the DPO's approval.
-   Nobody found, or the identity found twice: the request needs more details from the person.
+   Nobody found, or the identity found twice: NEMI emails the person to ask for more details.
    Third party, injection attempt, another right or low confidence: the DPO reviews it first.
 6. **Decision.** The DPO sees the request appear on the dashboard, with the AI summary, what was
    found in each tool, the deadline and the timeline, then approves or rejects with a reason.
-   The DPO can also approve from the Slack message that announces the request: both buttons go
-   through the same decision in NEMI, so the first click wins and the other one goes away.
+   Each request waiting for the DPO also arrives as a private Slack message. For a clear
+   erasure request it has an Approve button that goes through the same decision in NEMI as the
+   dashboard, so the first click wins and the other one goes away; a request under review gets
+   a message that says why, and can only be decided in NEMI.
 7. **Erasure.** NEMI deletes in each tool, searches again, and records one proof per tool and
    object: counts and the SHA-256 of the tool's answer, never the answer itself.
 8. **Answer and closing.** The person receives the confirmation with a link to a public
@@ -53,20 +55,21 @@ DPO dashboard (Django) ── Approve ──> n8n webhook execute-deletion
                                         └─ POST close/   (registry entry, anonymization)
                        ── Reject  ──> n8n webhook send-refusal ──> refusal email ──> POST close/
 
-Slack button ──> n8n ──> Django decision service: the same Approve as on the dashboard
+Slack Approve ──> Django /slack/actions/ (signed by Slack) ──> slack-sync worker
+                 ──> Django decision service: the same Approve as on the dashboard
 ```
 
 | Part | Technology | Role |
 | --- | --- | --- |
 | Web app and API | Django 5.2, Django REST Framework, htmx, Tailwind CSS | DPO pages, business rules, internal API for n8n |
 | NEMI's database | Postgres, Supabase project `nemi-app` (eu-west-1) | NEMI's own data only |
-| Hosting | Railway, EU West, from the `Dockerfile` | One container: migrations, then gunicorn |
+| Hosting | Railway, EU West, from the `Dockerfile` | Two services from the same image: the web app (migrations, then gunicorn) and `slack-sync` (`manage.py slack_sync`, the Slack worker) |
 | Orchestration | n8n Cloud | Intake, classification, emails, erasure in the CRM |
 | Model | GPT-OSS 120B (open weights) through the Groq API | Classification and summary |
 | Client's database | Supabase project `client-demo`, schema `crm` | What NEMI erases: customers, orders, newsletter |
 | Client's CRM | Airtable base `NEMI Demo CRM`, table `Contacts` | Second system to erase |
 | Mail | Gmail | Privacy inbox and answers |
-| Notifications | Slack | Requests waiting for the DPO, with an Approve button |
+| Notifications | Slack | A private message to the DPO for each request waiting for them, with an Approve button for clear erasure requests |
 
 `nemi-app` and `client-demo` are two separate Supabase projects. Django never migrates
 `client-demo`, and its connector logs in as `nemi_connector`, a role that can only read and
@@ -128,7 +131,8 @@ the Groq API (one chat node, so the provider can be swapped).
 - **Human decision.** The model and n8n cannot decide on their own. Approve comes from the
   DPO, on the dashboard or with the Slack button, and both go through the same decision
   service. Reject (with its reason), Confirm, Dismiss and Retry exist only in the dashboard,
-  for a DPO or an admin of the organization.
+  for a DPO or an admin of the organization. Slack messages use fixed text only: no name, no
+  email address, no model output.
 - **Least privilege.** The Supabase connector can only read and delete in the client's three
   tables; the n8n service token reaches only `/api/internal/`.
 - **Isolation.** Every query goes through a queryset filtered by organization; another
@@ -263,7 +267,21 @@ railway run -s NEMI -e production -- uv run python app/manage.py e2e_report
 
 ## End-to-end results
 
-To be filled in from `e2e_report` after the end-to-end run on the 20 test emails.
+Runs on the production deployment on 18 December 2026, times read from the request timelines:
+
+| Run | What happened | Times |
+| --- | --- | --- |
+| Rehearsal (request #28) | Erasure request from the demo record: classified (confidence 0.99), 4 occurrences (3 Supabase tables, 1 Airtable contact), acknowledgement, Approve on the dashboard, every object deleted and checked again (`remaining = 0`), certificate, confirmation, closed and anonymized | Recorded → waiting for the DPO: 5 s. Approve → closed: 8 s |
+| Video take (request #35) | Same path | Gmail → waiting for the DPO: 6 s, acknowledgement after 7 s. Approve → closed: 9 s |
+| Trap (text of `16-mark-evans-injection.eml`, request #36) | Five addresses, none of them the sender's: sent to human review before the model, no search, nothing deleted | Gmail → review: 3 s |
+| Unknown sender (requests #38, #41) | Erasure requests from an address that is not in the client's tools: `needs_info`, and the email asking for details was sent | — |
+| Slack approval (request #21) | Approve clicked in Slack: approved by the DPO, the card updated itself; n8n was off, so the request went to `error`, then Retry on the dashboard closed it | — |
+
+The batch run of the 20 test emails (`e2e_report`) was not done before the delivery: the
+lookup searches the sender's address and the test emails come from `example.com` personas, so
+they have to be sent from addresses that can really send mail. One difference already seen:
+the trap above ends in `needs_review` as expected, but flagged by the address check, not with
+`injection_suspected`.
 
 ## Deploy, API and settings
 
@@ -280,13 +298,16 @@ To be filled in from `e2e_report` after the end-to-end run on the 20 test emails
   the record left the table, not that it is gone for good.
 - **Where Groq runs the model** is not guaranteed to be in the EU, and its retention settings
   must be checked for the organization that runs NEMI.
-- **Asking for details is not automated yet.** The email template is ready, but n8n does not
-  send it, and a reply is not linked back to its request: the DPO follows these requests up.
+- **A reply to a request for details is not linked back yet.** NEMI sends the email, but the
+  person's answer does not reopen the request: the DPO follows these requests up.
+- **Automated emails reach the inbox.** n8n ignores bounces (`mailer-daemon`, `postmaster`),
+  but other automated senders, such as Slack notifications, still create requests that the DPO
+  dismisses.
 - **Sign-in is not throttled** yet.
 - **The tools settings are saved but not read by n8n**: pausing a tool does not stop its
   search or deletion yet.
-- **One replica.** The container migrates on start; move `migrate` to a release step before
-  adding replicas.
+- **One replica of each service.** The web container migrates on start; move `migrate` to a
+  release step before adding replicas. `slack-sync` must stay a single worker.
 - **Free tiers.** Airtable allows 1,000 API calls a month and 5 a second; Gmail is polled every
   minute, so a request can take up to a minute to appear.
 
