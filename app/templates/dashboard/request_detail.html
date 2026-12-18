@@ -10,8 +10,10 @@ original message. The decision card (J12) sits in the right column.
 
 {% block content %}
 {% comment %}While the request moves on its own (deletion running), the page refreshes itself;
-once it settles, the new content has no trigger and the refresh stops.{% endcomment %}
-<div id="detail"{% if moving %} hx-get="{{ request.path }}" hx-trigger="every 3s [document.visibilityState === 'visible']" hx-select="#detail" hx-swap="outerHTML"{% endif %}>
+once it settles, the new content has no trigger and the refresh stops. The refresh is quiet: no
+page transition and no progress bar. hx-disinherit keeps these settings on the refresh only, so the
+breadcrumb and the other links inside navigate normally.{% endcomment %}
+<div id="detail"{% if moving %} hx-get="{{ request.path }}" hx-trigger="every 3s [document.visibilityState === 'visible']" hx-select="#detail" hx-swap="outerHTML transition:false" hx-indicator="this" hx-disinherit="hx-select hx-swap hx-indicator"{% endif %}>
 <nav class="mb-4 text-sm" aria-label="Breadcrumb">
   <a href="{% url 'dashboard:home' %}" class="inline-flex items-center gap-1 text-muted hover:text-ink">
     {% include "components/icon.html" with name="arrow-left" class="h-4 w-4" %} Dashboard

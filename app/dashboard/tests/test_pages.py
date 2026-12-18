@@ -100,6 +100,16 @@ def test_dashboard_polls_every_3_seconds(dpo_client) -> None:
     assert "every 3s" in html
 
 
+def test_dashboard_refresh_is_quiet(dpo_client) -> None:
+    """The 3-second refresh runs without the page transition or the progress bar."""
+    html = dpo_client.get("/").content.decode()
+
+    assert 'hx-swap="innerHTML transition:false"' in html
+    assert 'hx-indicator="this"' in html
+    # The links inside the board must not inherit the refresh settings.
+    assert 'hx-disinherit="hx-select hx-swap hx-indicator"' in html
+
+
 def test_empty_dashboard(dpo_client) -> None:
     html = dpo_client.get("/").content.decode()
 
@@ -175,6 +185,9 @@ def test_approve_sends_one_execution_webhook(dpo_client, demo_shop, webhooks, de
     html = dpo_client.get(first["Location"]).content.decode()
     assert "Deleting in the connected tools" in html
     assert 'hx-select="#detail"' in html  # the page follows the deletion on its own
+    assert 'hx-swap="outerHTML transition:false"' in html  # quietly: no page transition
+    # The "Dashboard" breadcrumb must not inherit hx-select="#detail", or it lands on a blank page.
+    assert 'hx-disinherit="hx-select hx-swap hx-indicator"' in html
 
 
 def test_reject_needs_a_reason(dpo_client, demo_shop, webhooks, decide) -> None:

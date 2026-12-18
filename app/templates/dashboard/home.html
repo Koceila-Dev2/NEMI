@@ -1,7 +1,9 @@
 {% extends "layouts/app.html" %}
 {% comment %}
 DPO dashboard (J10). The board refreshes itself every 3 seconds while the tab is visible, so a
-new request appears without reloading; nemi.js makes a newcomer glow once.
+new request appears without reloading; nemi.js makes a newcomer glow once. The refresh is quiet:
+no page transition (base.html turns them on for every swap) and no progress bar. hx-disinherit keeps
+these settings on the refresh only: the links inside the board navigate like any other link.
 {% endcomment %}
 {% block title %}Dashboard{% endblock %}
 {% block page_title %}Hello{% if user.first_name %}, {{ user.first_name }}{% endif %}{% endblock %}
@@ -16,7 +18,9 @@ new request appears without reloading; nemi.js makes a newcomer glow once.
 <div id="board"
      hx-get="{% url 'dashboard:board' %}"
      hx-trigger="every 3s [document.visibilityState === 'visible']"
-     hx-swap="innerHTML">
+     hx-swap="innerHTML transition:false"
+     hx-indicator="this"
+     hx-disinherit="hx-select hx-swap hx-indicator">
   {% include "dashboard/_board.html" %}
 </div>
 {% endblock %}
