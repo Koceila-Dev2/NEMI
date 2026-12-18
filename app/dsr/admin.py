@@ -2,7 +2,7 @@
 
 from django.contrib import admin
 
-from dsr.models import DeletionRequest, MailLog, RequestEvent
+from dsr.models import DeletionRequest, MailLog, RequestEvent, SlackReview
 
 
 class RequestEventInline(admin.TabularInline):
@@ -52,4 +52,23 @@ class MailLogAdmin(admin.ModelAdmin):
     list_filter = ["mail_type"]
 
     def has_change_permission(self, request, obj=None) -> bool:
+        return False
+
+
+@admin.register(SlackReview)
+class SlackReviewAdmin(admin.ModelAdmin):
+    """Expose the review state without granting control over the approval queue."""
+
+    list_display = ["request", "shown", "queued_at", "approved_at"]
+    fields = list_display
+    readonly_fields = fields
+    list_filter = ["shown"]
+
+    def has_add_permission(self, request) -> bool:
+        return False
+
+    def has_change_permission(self, request, obj=None) -> bool:
+        return False
+
+    def has_delete_permission(self, request, obj=None) -> bool:
         return False
