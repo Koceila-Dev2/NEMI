@@ -27,6 +27,8 @@ Live: https://nemi-production-e1190edd.up.railway.app
    Third party, injection attempt, another right or low confidence: the DPO reviews it first.
 6. **Decision.** The DPO sees the request appear on the dashboard, with the AI summary, what was
    found in each tool, the deadline and the timeline, then approves or rejects with a reason.
+   The DPO can also approve from the Slack message that announces the request: both buttons go
+   through the same decision in NEMI, so the first click wins and the other one goes away.
 7. **Erasure.** NEMI deletes in each tool, searches again, and records one proof per tool and
    object: counts and the SHA-256 of the tool's answer, never the answer itself.
 8. **Answer and closing.** The person receives the confirmation with a link to a public
@@ -48,6 +50,8 @@ DPO dashboard (Django) ── Approve ──> n8n webhook execute-deletion
                                         ├─ confirmation email with the certificate
                                         └─ POST close/   (registry entry, anonymization)
                        ── Reject  ──> n8n webhook send-refusal ──> refusal email ──> POST close/
+
+Slack button ──> n8n ──> Django decision service: the same Approve as on the dashboard
 ```
 
 | Part | Technology | Role |
@@ -60,6 +64,7 @@ DPO dashboard (Django) ── Approve ──> n8n webhook execute-deletion
 | Client's database | Supabase project `client-demo`, schema `crm` | What NEMI erases: customers, orders, newsletter |
 | Client's CRM | Airtable base `NEMI Demo CRM`, table `Contacts` | Second system to erase |
 | Mail | Gmail | Privacy inbox and answers |
+| Notifications | Slack | Requests waiting for the DPO, with an Approve button |
 
 `nemi-app` and `client-demo` are two separate Supabase projects. Django never migrates
 `client-demo`, and its connector logs in as `nemi_connector`, a role that can only read and
@@ -118,8 +123,10 @@ the Groq API (one chat node, so the provider can be swapped).
 
 ## Privacy by design
 
-- **Human decision.** The model and n8n cannot approve. Approve, Reject, Confirm, Dismiss and
-  Retry exist only in the dashboard, for a DPO or an admin of the organization.
+- **Human decision.** The model and n8n cannot decide on their own. Approve comes from the
+  DPO, on the dashboard or with the Slack button, and both go through the same decision
+  service. Reject (with its reason), Confirm, Dismiss and Retry exist only in the dashboard,
+  for a DPO or an admin of the organization.
 - **Least privilege.** The Supabase connector can only read and delete in the client's three
   tables; the n8n service token reaches only `/api/internal/`.
 - **Isolation.** Every query goes through a queryset filtered by organization; another
@@ -141,7 +148,7 @@ starts a second deletion.
 | Intake of the same email | `Idempotency-Key: intake:{channel}:{external_id}` and a unique `(organization, channel, external_id)` |
 | Classification, lookup, proofs | Stored response per `Idempotency-Key`, returned again with `Idempotent-Replayed: true` |
 | Status change | `transition()` locks the row (`select_for_update`) and checks the allowed moves; anything else is a `409` |
-| DPO double click | The decision only applies from the expected status; the n8n webhook is sent once, after the commit |
+| DPO double click, or Approve both on the dashboard and in Slack | The decision only applies from the expected status; the n8n webhook is sent once, after the commit |
 | Email | `MailLog` unique on `(request, mail_type)`: n8n asks `POST mails/` first and sends only on `send: true` |
 | Deletion of data already gone | The connector answers `found: 0, deleted: 0, remaining: 0, error: null` |
 | Proofs | `DeletionProof` unique on `(request, system, object, attempt)` |
@@ -155,7 +162,7 @@ Keys and examples: [docs/api.md](docs/api.md).
 - Python 3.12, Django 5.2, Django REST Framework, gunicorn, WhiteNoise
 - htmx and Tailwind CSS (standalone CLI, no Node.js), assets served by the app itself
 - Postgres on Supabase in production, SQLite locally by default
-- n8n Cloud, Groq API (GPT-OSS 120B), Gmail, Airtable
+- n8n Cloud, Groq API (GPT-OSS 120B), Gmail, Airtable, Slack
 - [uv](https://docs.astral.sh/uv/) for dependencies, `ruff` for lint and format, `pytest-django` for tests
 
 ## Project layout
