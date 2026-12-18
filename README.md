@@ -313,5 +313,5 @@ the trap above ends in `needs_review` as expected, but flagged by the address ch
 
 ## Team
 
-Koceila (AI agent and n8n), Théo (Django core: models, services, API, connector), Jérôme
-(pages, demo data, deployment and demo).
+MD5 : Koceila, Théo, Dris, Mariam, Esli, Jérôme
+CMO : Ikram, Maryne, Nadia, Erikah
