@@ -1,5 +1,7 @@
 # NEMI
 
+[![CI](https://github.com/Koceila-Dev2/NEMI/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Koceila-Dev2/NEMI/actions/workflows/ci.yml)
+
 NEMI handles GDPR erasure requests (Article 17) end to end for small B2C companies without a
 technical team. A customer writes "delete my data"; NEMI qualifies the request, acknowledges it,
 finds the person in the company's tools, waits for the DPO's approval, deletes, checks that
@@ -241,8 +243,14 @@ uv run ruff format --check .
 
 Tests run on a throwaway SQLite database, so they never touch Supabase and need no secret; set
 `TEST_DATABASE_URL` to run them on Postgres. They cover every allowed and refused transition,
-the routing rules, idempotency, organization isolation and the pages. A GitHub check rebuilds
-the CSS whenever a pull request touches the pages, and fails if the committed file differs.
+the routing rules, idempotency, organization isolation and the pages. `uv run ruff format .`
+fixes the formatting before a commit.
+
+The [CI workflow](.github/workflows/ci.yml) runs these three commands on every push and on every
+pull request into `integration` or `main`. Its tests use a throwaway Postgres service, so the
+row-lock and Supabase connector tests run there too, and it checks that the Docker image builds.
+A second check rebuilds the CSS whenever a pull request touches the pages, and fails if the
+committed file differs.
 
 The 20 test emails in [tests/mails/](tests/mails/) cover 8 valid requests, 2 people not found,
 1 duplicate identity, 3 requests for someone else, 3 injection attempts, 2 off-topic emails and

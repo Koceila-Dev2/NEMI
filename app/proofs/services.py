@@ -10,6 +10,7 @@ from typing import Any
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
+from django.urls import reverse
 from django.utils import timezone
 
 from dsr.models import Actor, DeletionRequest, MailLog, MailType, RequestEvent, RequestType, Status
@@ -17,7 +18,6 @@ from dsr.services import TransitionNotAllowed, transition
 from proofs.models import DeletionProof, RegistryEntry
 
 CERTIFICATE_VERSION = 1
-CERTIFICATE_PATH = "/certificates/{token}/"
 
 
 class AttemptMismatch(Exception):
@@ -139,7 +139,7 @@ def certificate_path(request: DeletionRequest) -> str | None:
     """Public path of the certificate page, or None before a certificate exists."""
     if not request.certificate_token:
         return None
-    return CERTIFICATE_PATH.format(token=request.certificate_token)
+    return reverse("dashboard:certificate", args=[request.certificate_token])
 
 
 # --- Closure: registry entry and anonymization ---
