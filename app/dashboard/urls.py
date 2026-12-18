@@ -28,8 +28,7 @@ urlpatterns = [
     path("tools/<int:pk>/", ToolSettingsView.as_view(), name="tool-settings"),
     path("registry/", RegisterView.as_view(), name="registry"),
     path("registry/export.csv", RegisterExportView.as_view(), name="registry-export"),
-    # Public, opened from the confirmation email. proofs.services.CERTIFICATE_PATH builds
-    # this same URL: keep them equal (a test checks it).
+    # Public, opened from the confirmation email. proofs.services.certificate_path() reverses it.
     path("certificates/<str:token>/", CertificateView.as_view(), name="certificate"),
     path("certificates/<str:token>/certificate.json", certificate_json, name="certificate-json"),
 ]
