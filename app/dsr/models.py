@@ -192,3 +192,6 @@ class SlackReview(models.Model):
     queued_at = models.DateTimeField(null=True)
     approved_at = models.DateTimeField(null=True)
     objects = RequestOrganizationQuerySet.as_manager()
+
+    def __str__(self) -> str:
+        return f"Slack review for request #{self.request_id}"
