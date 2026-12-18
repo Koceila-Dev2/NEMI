@@ -165,3 +165,49 @@ class TestSlackReview(TransactionTestCase):
         self.sync()
         self.assertEqual(len(self.api.call_args.args[1]["blocks"]), 1)
         self.execute.assert_not_called()
+
+    def test_address_mismatch_requires_human_review_even_after_confirmation(self):
+        self.row.ai_reason = "Different address: ownership check required"
+        self.row.ai_confidence = 0
+        self.row.status = Status.NEEDS_REVIEW
+        self.row.save()
+        self.sync()
+        payload = self.api.call_args.args[1]
+        self.assertIn("Human review required", payload["text"])
+        self.assertIn("sender", payload["blocks"][0]["text"]["text"])
+        self.assertNotIn("Approve erasure", json.dumps(payload))
+        decisions.confirm(self.row, self.user)
+        self.row.refresh_from_db()
+        self.assertFalse(slack_review.eligible(self.row))
+        self.press()
+        self.sync()
+        self.execute.assert_not_called()
+        self.assertIn("Human review required", self.api.call_args.args[1]["text"])
+
+    def test_card_keeps_private_content_out_of_slack(self):
+        self.row.ai_reason = self.row.ai_summary = "secret message <@U123>"
+        self.row.first_name = "PrivateName"
+        self.row.decision_reason = "sensitive"
+        for state in Status:
+            self.row.status = state
+            payload = slack_review.message(self.row, self.config)
+            rendered = json.dumps(payload)
+            for value in ("secret message", "PrivateName", "sensitive", "<@U123>", "@example"):
+                self.assertNotIn(value, rendered)
+            self.assertIn(f"/requests/{self.pk}/", rendered)
+            self.assertEqual("Approve erasure" in rendered, state == Status.PENDING_VALIDATION)
+
+    def test_only_eligible_requests_have_a_decision_button(self):
+        self.assertIn("1 matching record", self.api.call_args.args[1]["text"])
+        self.row.status = Status.NEEDS_REVIEW
+        self.row.ai_injection_suspected = True
+        payload = slack_review.message(self.row, self.config)
+        self.assertIn("instructions", payload["text"])
+        self.assertEqual(len(payload["blocks"]), 1)
+
+    def test_address_guard_remains_effective_if_confidence_changes(self):
+        self.row.ai_reason = "Different address: ownership check required"
+        self.assertFalse(slack_review.eligible(self.row))
+        payload = slack_review.message(self.row, self.config)
+        self.assertNotIn("Approve erasure", json.dumps(payload))
+        self.assertIn("Address mismatch", payload["text"])
